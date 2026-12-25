@@ -25,7 +25,7 @@ void Gateway::setup() {
       if (endpoint.requests) { vQueueDelete(endpoint.requests); endpoint.requests = nullptr; }
       if (endpoint.snapshots) { vQueueDelete(endpoint.snapshots); endpoint.snapshots = nullptr; }
       invalidate_(i, "Lesedienst konnte nicht starten");
-      status_set_error("Lesedienst konnte nicht starten");
+      status_set_error();
     } else invalidate_(i, "Warte auf WLAN");
   }
 }

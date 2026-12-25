@@ -45,7 +45,8 @@ Der externe Proxy ist bereits als konfigurierbarer Leseendpunkt verwendbar.
 
 Keine Zusage einer vollständigen HASS-Ablösung oder eines sicheren
 OTA-Wiederanlaufs ohne die noch ausstehende Hardwareabnahme.
-[Entwicklungsplan und Herkunft](docs/alphaess2mqtt-development.md).
+[Entwicklungsplan und Herkunft](docs/alphaess2mqtt-development.md),
+[Prüfbericht des ersten Builds](docs/verification-0.1.0-dev.md).
 
 ## Prüfen und bauen
 
@@ -55,7 +56,7 @@ Mit ESPHome **2026.10.1**:
 bash tools/test.sh
 esphome config firmware/esp32.yaml
 esphome compile firmware/esp32.yaml
-python3 tools/check_partitions.py firmware/.esphome/build/alphaess2mqtt/partitions.csv firmware/.esphome/build/alphaess2mqtt/.pioenvs/alphaess2mqtt/firmware.bin
+python3 tools/check_partitions.py firmware/.esphome/build/alphaess2mqtt/partitions.csv firmware/.esphome/build/alphaess2mqtt/build/alphaess2mqtt.bin
 ```
 
 Die Hosttests verwenden ausschließlich simulierte Modbus-Server auf

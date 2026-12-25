@@ -75,6 +75,8 @@ Manifeste und Firmwaredownloads werden noch nicht veröffentlicht.
 Lokale Prüfung vor dem Implementierungscommit: C++-Hosttests mit ASan/UBSan
 erfolgreich; sechs TCP-Simulatortests auf 127.0.0.1 erfolgreich (Fragmentierung,
 falsche Transaktion, Exception, abgeschnittene Antwort, Zeitbudget und langsame
-Teilantworten). ESPHome 2026.10.1 akzeptiert das Firmwareprofil. Vollständiger
-Docker-Firmwarebuild und Partitionsprüfung laufen bzw. stehen noch aus; deren
-Ergebnis wird separat nachgeführt. Kein Hardware- oder Live-Gerätenachweis.
+Teilantworten). ESPHome 2026.10.1 akzeptiert die Firmwareprofile. Vollständiger
+Docker-Firmwarebuild mit ESP-IDF 5.5.6 und Partitionsprüfung erfolgreich.
+Die Binärdatei umfasst 927680 Byte und passt in beide OTA-Slots mit jeweils
+1835008 Byte. [Prüfbericht](verification-0.1.0-dev.md).
+Kein Hardware- oder Live-Gerätenachweis.
