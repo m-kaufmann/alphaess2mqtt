@@ -1,4 +1,16 @@
-# FRITZ2MQTT
+# AlphaESS2MQTT — Entwicklungsbeginn
+
+Geplant ist ein eigenständiges ESP32-WLAN-Gateway mit ausschließlich lesendem
+Modbus-Zugriff auf AlphaESS und AC-THOR, konfigurierbarem externem Proxy,
+optionalem eigenem Proxy, MQTT, lokaler Website und HTTPS-OTA.
+
+Noch keine AlphaESS-Firmware oder Hardwarefreigabe. Die folgenden
+FRITZ2MQTT-Unterlagen gehören zur unveränderten öffentlichen Ausgangsbasis;
+ihre Firmwaredateien sind keine AlphaESS2MQTT-Releases.
+Der [Entwicklungsplan](docs/alphaess2mqtt-development.md) beschreibt den
+ersten eigenen Änderungsschritt.
+
+# FRITZ2MQTT — übernommene Ausgangsdokumentation
 
 Ein eigenständiges ESP32-Gateway zwischen FRITZ!Box-Smart-Home-Geräten und MQTT. Die FRITZ!Box übernimmt DECT; der ESP32 liest ihre lokale AHA-Schnittstelle und übersetzt MQTT-Stellaufträge. Weder Home Assistant noch ein bestimmtes übergeordnetes Automationssystem sind zum Betrieb erforderlich.
 
