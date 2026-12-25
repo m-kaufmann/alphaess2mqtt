@@ -13,6 +13,9 @@ void Gateway::set_endpoint(unsigned i, const std::string &host, uint16_t port, u
 }
 
 void Gateway::setup() {
+  init_web_();
+  if (is_failed()) return;
+  firmware_setup_();
   for (unsigned i = 0; i < endpoints_.size(); ++i) {
     auto &endpoint = endpoints_[i];
     if (endpoint.host == "0.0.0.0") { invalidate_(i, "Nicht eingerichtet"); continue; }
@@ -31,6 +34,7 @@ void Gateway::setup() {
 }
 
 void Gateway::loop() {
+  web_tick_();
   const bool ready = wifi::global_wifi_component != nullptr && wifi::global_wifi_component->is_connected();
   const bool previous = wifi_ready_.exchange(ready);
   if (previous != ready) {
@@ -48,7 +52,7 @@ void Gateway::loop() {
 }
 
 void Gateway::update() {
-  if (!wifi_ready_.load()) return;
+  if (!wifi_ready_.load() || paused_.load() || restart_requested_.load()) return;
   const uint32_t generation = generation_.load();
   for (auto &endpoint : endpoints_)
     if (endpoint.requests) xQueueOverwrite(endpoint.requests, &generation);
@@ -65,7 +69,7 @@ void Gateway::worker_(unsigned index) {
   for (;;) {
     uint32_t generation;
     if (xQueueReceive(endpoint.requests, &generation, portMAX_DELAY) != pdTRUE) continue;
-    if (!wifi_ready_.load() || generation != generation_.load()) continue;
+    if (!wifi_ready_.load() || paused_.load() || restart_requested_.load() || generation != generation_.load()) continue;
     Snapshot snapshot;
     snapshot.generation = generation;
     const uint64_t deadline = modbus::monotonic_ms() + 3000U;
@@ -74,7 +78,7 @@ void Gateway::worker_(unsigned index) {
     const unsigned groups = index == 0 ? 1 : 3;
     unsigned position = 0;
     for (unsigned group = 0; group < groups; ++group) {
-      if (!wifi_ready_.load() || generation != generation_.load()) break;
+      if (!wifi_ready_.load() || paused_.load() || restart_requested_.load() || generation != generation_.load()) break;
       const uint16_t address = index == 0 ? 0x0022 : addresses[group];
       const uint16_t quantity = index == 0 ? 1 : quantities[group];
       const auto result = modbus::read_holding(endpoint.host.c_str(), endpoint.port,
@@ -84,12 +88,17 @@ void Gateway::worker_(unsigned index) {
       if (result.state != modbus::TransportState::OK) break;
       for (unsigned n = 0; n < quantity; ++n) snapshot.values[position++] = result.words[n];
     }
-    if (wifi_ready_.load() && generation == generation_.load())
+    snapshot.duration_ms = uint32_t(modbus::monotonic_ms() - (deadline - 3000U));
+    if (wifi_ready_.load() && !paused_.load() && !restart_requested_.load() && generation == generation_.load())
       xQueueOverwrite(endpoint.snapshots, &snapshot);
   }
 }
 
 void Gateway::invalidate_(unsigned index, const char *reason) {
+  xSemaphoreTake(web_mutex_, portMAX_DELAY);
+  views_[index].connected = false;
+  views_[index].message = reason;
+  xSemaphoreGive(web_mutex_);
   auto &endpoint = endpoints_[index];
   if (endpoint.connected) endpoint.connected->publish_state(false);
   if (endpoint.diagnostic) endpoint.diagnostic->publish_state(reason);
@@ -97,6 +106,17 @@ void Gateway::invalidate_(unsigned index, const char *reason) {
 }
 
 void Gateway::publish_(unsigned index, const Snapshot &snapshot) {
+  xSemaphoreTake(web_mutex_, portMAX_DELAY);
+  auto &view = views_[index];
+  ++view.attempts;
+  view.duration_ms = snapshot.duration_ms;
+  view.exception = snapshot.exception;
+  if (snapshot.state == modbus::TransportState::OK) {
+    ++view.successes; view.last_ok_ms = millis();
+    view.values = snapshot.values; view.have_values = true; view.connected = true;
+    view.message = "Lesezyklus erfolgreich";
+  } else ++view.failures;
+  xSemaphoreGive(web_mutex_);
   if (snapshot.state != modbus::TransportState::OK) {
     const char *reason = "Transportfehler";
     switch (snapshot.state) {

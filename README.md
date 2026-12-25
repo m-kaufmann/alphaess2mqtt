@@ -4,10 +4,15 @@ Eigenständiges ESP32-WLAN-Gateway für ausschließlich lesenden Zugriff auf
 AlphaESS und AC-THOR. Entwicklungsversion **0.1.0-dev**, noch keine
 Hardwarefreigabe und kein Firmwaredownload.
 
-## Erster implementierter Stand
+## Implementierter Entwicklungsstand
 
-- Eigenes ESPHome-/ESP-IDF-Profil für ESP32 mit 4 MB Flash, WLAN-Diagnose-AP
-  und vollständig lokal eingebauter ESPHome-Diagnosewebsite.
+- Eigenes ESPHome-/ESP-IDF-Profil für ESP32 mit 4 MB Flash, Einrichtungs-AP
+  und eigener, vollständig lokal eingebauter AlphaESS2MQTT-Website.
+- Vier Bereiche nach FritzGateway-Muster: Übersicht, Einrichtung, Diagnose
+  und System/Firmware. Das bestehende FRITZ2MQTT bleibt unverändert.
+- Persistente Einrichtung mit zwei WLAN-Profilen, Gateway-Name,
+  Abfrageintervall und beiden Modbus-Endpunkten. Speichern kündigt einen
+  Gateway-Neustart an; Passwortfelder bleiben beim Zurücklesen leer.
 - Zwei unabhängig konfigurierte IPv4-Endpunkte mit Host, Port und Geräte-ID:
   direkter Modbus-TCP-Server oder externer Proxy, einschließlich HASS.
 - Zwei getrennte Lese-Worker. Netzwerkzugriffe blockieren die Hauptschleife
@@ -21,32 +26,57 @@ Hardwarefreigabe und kein Firmwaredownload.
 - Transaktions-/Geräte-ID, Funktionscode, Länge, Byteanzahl und Exceptions werden
   geprüft. Unvollständige Zyklen veröffentlichen unbekannt statt Null.
 - Eigene OTA-Projektkennung und HTTPS-Komponenten; eigener Testmanifest-Pfad,
-  automatische Updateprüfung deaktiviert. Getestete Policy für den späteren
-  bestätigten Web-Updateweg, noch nicht an dessen Bedienung angebunden.
+  automatische Updateprüfung deaktiviert. Manuelle Web-Updateprüfung,
+  ausdrückliche Bestätigung der angebotenen Version und Fortschrittsanzeige.
+  Erfolg wird erst bei gleicher Gerätekennung und laufender Zielversion
+  gemeldet. Es gibt noch kein veröffentlichtes Manifest oder Firmwareangebot.
 
 Die Endpunkte sind im generischen Profil absichtlich **0.0.0.0** und damit
-deaktiviert. Es sind keine Standortdaten oder Zugangsdaten eingebaut. In diesem
-Meilenstein werden Endpunkte noch im YAML konfiguriert; die geplante dauerhaft
-speicherbare Web-Einrichtung folgt in einem eigenen Änderungspaket.
+deaktiviert. Es sind keine Standortdaten oder Zugangsdaten eingebaut.
 
-WLAN-Zugangsdaten werden für erste Labortests ebenfalls ausschließlich über
-eine private YAML-Konfiguration eingebunden. Das Captive Portal ist in diesem
-Grundprofil noch nicht aktiviert, weil es einen zusätzlichen nativen
-Web-Firmwareupload automatisch einschalten würde. Die spätere eigene
-Einrichtung und bestätigte Updatebedienung werden gemeinsam integriert.
+## Website verwenden
+
+Nach späterer Erstinstallation: mit dem offenen Einrichtungs-WLAN
+`AlphaESS2MQTT-<MAC-Endung>` verbinden und `http://192.168.4.1/` öffnen.
+Im Standort-WLAN ist die eigene Website unter der IP des ESP erreichbar;
+`/gateway/` führt zur gleichen Oberfläche. Alle Assets sind eingebaut.
+Das native ESPHome-Diagnosefenster bleibt unter `/?esphome=1` erreichbar.
+
+Unter **Einrichtung** zwei WLAN-Profile und die lesenden Zielserver festlegen.
+Für einen vorhandenen HASS-Proxy dessen IPv4-Adresse, Port und Geräte-ID
+eintragen und „Über externen Proxy“ wählen. Diese Wahl kennzeichnet den Weg;
+der TCP-Client verbindet sich in beiden Fällen mit dem eingetragenen Server.
+`0.0.0.0` deaktiviert eine Quelle. Speichern prüft und schreibt die gesamte
+Einrichtung als NVS-Datensatz, dann startet das Gateway neu. Unveränderte
+SSID plus leeres Passwortfeld erhält das bisherige Passwort; eine neue
+geschützte SSID benötigt ein neues Passwort. „Offenes WLAN“ entfernt es.
+Eine leere SSID deaktiviert das Profil. Zugangsdaten werden weder in
+API-Antworten noch im Browserspeicher abgelegt.
+
+Die Übersicht unterscheidet aktuell, veraltet, noch unbekannt und nicht
+eingerichtet. Letzte erfolgreiche Werte bleiben mit Alter sichtbar; ein
+Fehler wird nicht als gemessene Null dargestellt. AC-THOR-Solar-/Netzanteile
+bezeichnen die Heizleistung, nicht PV-Erzeugung oder Haus-Netzbezug.
+
+**System / Firmware** prüft ausschließlich auf Anforderung. Installation
+erfordert die Bestätigung der konkret angebotenen Version. Projekt, Profil,
+HTTPS-Quelle und Alter des Angebots werden serverseitig geprüft. Unsichere
+Netzwerkergebnisse lösen keinen automatischen zweiten Installationsauftrag
+aus. HTTPS benötigt Standort-WLAN und synchronisierte Uhrzeit. Der reservierte
+Testkanal liefert bis zur späteren Releasevorbereitung noch kein Update.
+Captive Portal und nativer Web-Firmwareupload sind deaktiviert.
 
 ## Noch offen
 
-Die eigene FritzGateway-artige Website mit Übersicht, Einrichtung, Diagnose
-und System/Firmware; zwei gespeicherte WLAN-Profile; NVS-Konfigurationsschema
-und Migration; bestätigter HTTPS-Pull-OTA-Webablauf; weitere belegte
-AlphaESS-Register; MQTT und Tagesenergien; optionaler interner Modbus-Proxy.
-Der externe Proxy ist bereits als konfigurierbarer Leseendpunkt verwendbar.
+Weitere belegte AlphaESS-Register; MQTT und Tagesenergien; optionaler interner
+Modbus-Proxy; spätere Konfigurationsmigrationen und Releasepakete.
+Der externe Proxy ist als konfigurierbarer Leseendpunkt verwendbar.
 
 Keine Zusage einer vollständigen HASS-Ablösung oder eines sicheren
 OTA-Wiederanlaufs ohne die noch ausstehende Hardwareabnahme.
 [Entwicklungsplan und Herkunft](docs/alphaess2mqtt-development.md),
-[Prüfbericht des ersten Builds](docs/verification-0.1.0-dev.md).
+[Prüfbericht des ersten Builds](docs/verification-0.1.0-dev.md),
+[Website und Prüfergebnisse](docs/website-2026-12-25.md).
 
 ## Prüfen und bauen
 
@@ -59,10 +89,24 @@ esphome compile firmware/esp32.yaml
 python3 tools/check_partitions.py firmware/.esphome/build/alphaess2mqtt/partitions.csv firmware/.esphome/build/alphaess2mqtt/build/alphaess2mqtt.bin
 ```
 
-Die Hosttests verwenden ausschließlich simulierte Modbus-Server auf
+Die Hosttests benötigen C++17/Clang, Python 3 und Node.js. Sie verwenden ausschließlich simulierte Modbus-Server auf
 127.0.0.1. Sie verbinden sich weder mit Geräten noch mit einem MQTT-Broker.
 Reale Erstinstallation und Tests erfolgen später über USB auf einem separaten
 ESP32. Der aktuelle Stand enthält keinen Upload- oder Release-Automatismus.
+
+Website ohne ESP32 prüfen:
+
+```sh
+python3 tools/preview_website.py
+```
+
+Dann `http://127.0.0.1:8766/` öffnen. Alle Werte, Konfigurationsänderungen,
+Neustarts und Updateinstallationen sind ausdrücklich simuliert und nur im
+Arbeitsspeicher der Vorschau. Die Vorschau bindet ausschließlich Loopback
+und verbindet sich mit keinem Gerät. Zustände: `/?scenario=stale`,
+`/?scenario=empty`, `/?scenario=offline` oder `/?scenario=disconnected`.
+Nach HTML-Änderungen `python3 tools/generate_page.py` ausführen; der Testlauf
+prüft, dass eingebettete Seite und HTML übereinstimmen.
 
 ## Grundlage und Lizenz
 

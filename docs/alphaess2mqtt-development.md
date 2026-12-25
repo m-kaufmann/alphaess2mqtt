@@ -49,7 +49,7 @@ ESP32-Build. WLAN-, OTA- und Dauerbetriebsabnahme brauchen reale Hardware.
 
 Noch keine Releases, kein automatisches Veröffentlichen, kein Geräteupload.
 
-## Erster implementierter Zwischenstand
+## Historischer erster Zwischenstand (93b1da5)
 
 Eigener Firmware-Einstieg `firmware/esp32.yaml`, zwei getrennte FC03-Leseadapter,
 feste Antwortgrößen und ein absolutes Drei-Sekunden-Budget je Gerätezyklus.
@@ -80,3 +80,11 @@ Docker-Firmwarebuild mit ESP-IDF 5.5.6 und Partitionsprüfung erfolgreich.
 Die Binärdatei umfasst 927680 Byte und passt in beide OTA-Slots mit jeweils
 1835008 Byte. [Prüfbericht](verification-0.1.0-dev.md).
 Kein Hardware- oder Live-Gerätenachweis.
+
+## Eigene Website als nächster Zwischenstand
+
+Die eigene AlphaESS2MQTT-Website, zwei persistente WLAN-Profile,
+Web-Konfiguration der Endpunkte und bestätigte Web-OTA-Bedienung sind jetzt
+im selben Entwurfs-PR ergänzt. Der erste Zwischenstand oben beschreibt die
+Grundlage. [Umfang, Bedienung und Prüfgrenzen](website-2026-12-25.md).
+MQTT, Tagesenergien und der interne Proxy bleiben Folgepakete.

@@ -21,7 +21,7 @@ wifi:
   power_save_mode: NONE
   reboot_timeout: 0s
   ap:
-    ssid: AlphaESS2MQTT Diagnose
+    ssid: AlphaESS2MQTT Setup
     ap_timeout: 60s
 web_server:
   port: 80
@@ -54,6 +54,7 @@ external_components:
     components: [alphaess_gateway, http_request]
 alphaess_gateway:
   id: gateway
+  firmware_update: gateway_firmware_update
   update_interval: 5s
   alphaess:
     host: 0.0.0.0

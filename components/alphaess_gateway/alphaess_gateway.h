@@ -9,10 +9,18 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
+#include "freertos/semphr.h"
+#include "esphome/components/web_server_base/web_server_base.h"
+#include "web_config.h"
+#include "http_request_body.h"
+#include "firmware_policy.h"
+#ifdef USE_ALPHAESS2MQTT_UPDATE
+#include "esphome/components/http_request/update/http_request_update.h"
+#endif
 #include "modbus_tcp.h"
 
 namespace esphome::alphaess_gateway {
-class Gateway : public PollingComponent {
+class Gateway : public PollingComponent, public AsyncWebHandler {
  public:
   void set_endpoint(unsigned i, const std::string &host, uint16_t port, uint8_t unit);
   void set_connected(unsigned i, binary_sensor::BinarySensor *s) { endpoints_[i].connected = s; }
@@ -22,7 +30,13 @@ class Gateway : public PollingComponent {
   void loop() override;
   void update() override;
   void dump_config() override;
-  float get_setup_priority() const override { return setup_priority::AFTER_WIFI; }
+  float get_setup_priority() const override { return setup_priority::WIFI + 1.0f; }
+  bool canHandle(AsyncWebServerRequest *request) const override;
+  void handleRequest(AsyncWebServerRequest *request) override;
+  void handleBody(AsyncWebServerRequest *request, uint8_t *data, size_t len, size_t index, size_t total) override;
+#ifdef USE_ALPHAESS2MQTT_UPDATE
+  void set_firmware_update(http_request::HttpRequestUpdate *v) { firmware_update_ = v; }
+#endif
 
  protected:
   struct Snapshot {
@@ -30,6 +44,7 @@ class Gateway : public PollingComponent {
     modbus::TransportState state = modbus::TransportState::IO;
     uint8_t exception = 0;
     uint32_t generation = 0;
+    uint32_t duration_ms = 0;
   };
   struct Endpoint {
     std::string host = "0.0.0.0";
@@ -51,5 +66,43 @@ class Gateway : public PollingComponent {
   std::array<Worker, 2> workers_{};
   std::atomic<bool> wifi_ready_{false};
   std::atomic<uint32_t> generation_{0};
+  struct DeviceView {
+    std::array<uint16_t, 6> values{};
+    uint32_t attempts = 0, successes = 0, failures = 0, last_ok_ms = 0, duration_ms = 0;
+    bool have_values = false, connected = false;
+    uint8_t exception = 0;
+    std::string message = "Nicht eingerichtet";
+  };
+  std::array<DeviceView, 2> views_{};
+  SemaphoreHandle_t web_mutex_ = nullptr;
+  web::Config config_;
+  web::HttpRequestBody request_body_;
+  AsyncWebServerRequest *body_request_ = nullptr;
+  std::string csrf_, boot_message_;
+  std::atomic<bool> restart_requested_{false}, paused_{false};
+  uint32_t restart_at_ = 0;
+  bool web_wifi_connected_ = false;
+  std::string web_ssid_, web_ip_, web_ap_ssid_;
+  int web_rssi_ = 0;
+  void init_web_();
+  void web_tick_();
+  std::string status_json_();
+  std::string config_json_(const web::Config &config, bool secrets);
+  bool decode_config_(const std::string &body, const web::Config &old, web::Config &out, std::string &error);
+  bool save_config_(const web::Config &config);
+  void serve_json_(AsyncWebServerRequest *request, int code, const std::string &body);
+  firmware::Candidate firmware_state_;
+  std::string firmware_message_ = "Noch keine Updatepruefung", firmware_expected_;
+  float firmware_progress_ = 0;
+  int firmware_action_ = 0;
+  uint32_t firmware_check_started_ = 0;
+#ifdef USE_ALPHAESS2MQTT_UPDATE
+  http_request::HttpRequestUpdate *firmware_update_ = nullptr;
+#endif
+  void firmware_setup_();
+  void firmware_tick_();
+  void firmware_changed_();
+  bool firmware_request_(bool install, const std::string &version, std::string &error);
+  std::string firmware_json_();
 };
 }  // namespace esphome::alphaess_gateway

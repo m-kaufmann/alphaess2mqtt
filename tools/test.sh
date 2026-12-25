@@ -7,6 +7,10 @@ cxx=${CXX:-clang++}
 flags=(-std=c++17 -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer -I components/alphaess_gateway)
 "$cxx" "${flags[@]}" tests/modbus_read_test.cpp -o "$task_build/modbus-read-test"
 "$task_build/modbus-read-test"
+"$cxx" "${flags[@]}" tests/web_config_test.cpp -o "$task_build/web-config-test"
+"$task_build/web-config-test"
 "$cxx" "${flags[@]}" tests/tcp_probe.cpp -o "$task_build/tcp-probe"
 ALPHAESS_TCP_PROBE="$task_build/tcp-probe" python3 -m unittest discover -s tests -p 'test_*.py' -v
-python3 -m py_compile components/alphaess_gateway/__init__.py
+python3 -m py_compile components/alphaess_gateway/__init__.py tools/generate_page.py tools/preview_website.py
+python3 tools/generate_page.py --check
+node tests/website_test.js

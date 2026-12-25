@@ -1,0 +1,294 @@
+#include "alphaess_gateway.h"
+#include "gateway_json.h"
+#include "gateway_page.h"
+#include "esphome/components/wifi/wifi_component.h"
+#include "esphome/core/application.h"
+#include "esphome/core/helpers.h"
+#include "esp_random.h"
+#include "esp_system.h"
+#include "nvs.h"
+#include <cstdio>
+
+namespace esphome::alphaess_gateway {
+namespace {
+template<size_t N> bool keys(JsonObject object, const std::array<const char *, N> &allowed) {
+  for (JsonPair item : object) {
+    bool found = false;
+    for (const char *name : allowed) if (item.key() == name) found = true;
+    if (!found) return false;
+  }
+  return true;
+}
+}
+
+void Gateway::init_web_() {
+  web_mutex_ = xSemaphoreCreateMutex();
+  if (!web_mutex_) { mark_failed(); return; }
+  for (unsigned i = 0; i < 2; ++i) {
+    config_.endpoints[i].host = endpoints_[i].host;
+    config_.endpoints[i].port = endpoints_[i].port;
+    config_.endpoints[i].unit = endpoints_[i].unit;
+  }
+  nvs_handle_t handle;
+  if (nvs_open("alphaess2mqtt", NVS_READONLY, &handle) == ESP_OK) {
+    size_t size = 0;
+    if (nvs_get_blob(handle, "config_v1", nullptr, &size) == ESP_OK && size && size <= web::HttpRequestBody::MAX_BYTES) {
+      std::string body(size, '\0'), error;
+      web::Config restored;
+      if (nvs_get_blob(handle, "config_v1", body.data(), &size) == ESP_OK && decode_config_(body, config_, restored, error))
+        config_ = restored;
+      else boot_message_ = "Gespeicherte Einrichtung ungueltig; Grundeinstellungen aktiv";
+    }
+    nvs_close(handle);
+  }
+  for (unsigned i = 0; i < 2; ++i)
+    set_endpoint(i, config_.endpoints[i].host, config_.endpoints[i].port, config_.endpoints[i].unit);
+  set_update_interval(uint32_t(config_.poll_seconds) * 1000U);
+  auto *wifi = wifi::global_wifi_component;
+  auto ap = wifi->get_ap();
+  ap.set_ssid("AlphaESS2MQTT-" + get_mac_address().substr(6));
+  ap.set_password("");
+  wifi->set_ap(ap);
+  wifi->set_ap_timeout(60000);
+  wifi->set_reboot_timeout(0);
+  web_ap_ssid_ = ap.get_ssid().c_str();
+  if (config_.wifi_configured) {
+    wifi->clear_sta();
+    wifi->init_sta(2);
+    for (const auto &profile : config_.wifi) {
+      if (profile.ssid.empty()) continue;
+      wifi::WiFiAP station;
+      station.set_ssid(profile.ssid);
+      station.set_password(profile.password);
+      wifi->add_sta(station);
+    }
+  }
+  char token[33];
+  std::snprintf(token, sizeof(token), "%08lx%08lx%08lx%08lx",
+      static_cast<unsigned long>(esp_random()), static_cast<unsigned long>(esp_random()),
+      static_cast<unsigned long>(esp_random()), static_cast<unsigned long>(esp_random()));
+  csrf_ = token;
+  web_server_base::global_web_server_base->add_handler(this);
+}
+
+void Gateway::web_tick_() {
+  if (restart_requested_.load()) {
+    if (!restart_at_) { restart_at_ = millis(); paused_ = true; generation_.fetch_add(1); }
+    if (uint32_t(millis() - restart_at_) >= 1500U) App.safe_reboot();
+  }
+  auto *wifi = wifi::global_wifi_component;
+  xSemaphoreTake(web_mutex_, portMAX_DELAY);
+  web_wifi_connected_ = wifi->is_connected();
+  web_ssid_ = web_wifi_connected_ ? std::string(wifi->get_sta().get_ssid().c_str()) : "";
+  char address[network::IP_ADDRESS_BUFFER_SIZE];
+  web_ip_ = web_wifi_connected_ ? wifi->get_ip_addresses()[0].str_to(address) : "";
+  web_rssi_ = web_wifi_connected_ ? wifi->wifi_rssi() : 0;
+  if (web_wifi_connected_ && !config_.wifi_configured && config_.wifi[0].ssid.empty()) {
+    config_.wifi[0].ssid = wifi->get_sta().get_ssid().c_str();
+    config_.wifi[0].password = wifi->get_sta().get_password().c_str();
+  }
+  xSemaphoreGive(web_mutex_);
+  firmware_tick_();
+}
+
+std::string Gateway::config_json_(const web::Config &c, bool secrets) {
+  return web::build_json([&](JsonObject r) {
+    r["schema"] = 1; r["revision"] = c.revision; r["name"] = c.name;
+    r["poll_seconds"] = c.poll_seconds; r["wifi_configured"] = c.wifi_configured;
+    auto networks = r["wifi"].to<JsonArray>();
+    for (const auto &w : c.wifi) {
+      auto row = networks.add<JsonObject>();
+      row["ssid"] = w.ssid; row["password_set"] = !w.password.empty();
+      row["open"] = !w.ssid.empty() && w.password.empty();
+      if (secrets) row["password"] = w.password;
+    }
+    for (unsigned i = 0; i < 2; ++i) {
+      auto e = r[i == 0 ? "alphaess" : "acthor"].to<JsonObject>();
+      e["host"] = c.endpoints[i].host; e["port"] = c.endpoints[i].port;
+      e["unit_id"] = c.endpoints[i].unit; e["via_proxy"] = c.endpoints[i].via_proxy;
+    }
+  });
+}
+
+bool Gateway::decode_config_(const std::string &body, const web::Config &old,
+                            web::Config &out, std::string &error) {
+  out = old;
+  const bool parsed = json::parse_json(body, [&](JsonObject r) {
+    if (!keys(r, std::array{"schema", "revision", "name", "poll_seconds", "wifi_configured", "wifi", "alphaess", "acthor"}) ||
+        !r["schema"].is<unsigned>() || r["schema"].as<unsigned>() != 1 ||
+        !r["revision"].is<uint32_t>() || !r["name"].is<const char *>() ||
+        !r["poll_seconds"].is<uint16_t>() || !r["wifi_configured"].is<bool>() ||
+        !r["wifi"].is<JsonArray>() || r["wifi"].size() != 2) return false;
+    out.revision = r["revision"].as<uint32_t>();
+    out.name = r["name"].as<std::string>(); out.poll_seconds = r["poll_seconds"].as<uint16_t>();
+    out.wifi_configured = r["wifi_configured"].as<bool>();
+    for (unsigned i = 0; i < 2; ++i) {
+      if (!r["wifi"][i].is<JsonObject>()) return false;
+      JsonObject w = r["wifi"][i];
+      if (!keys(w, std::array{"ssid", "password", "password_set", "open"}) ||
+          !w["ssid"].is<const char *>() || !w["open"].is<bool>() ||
+          (!w["password"].isNull() && !w["password"].is<const char *>())) return false;
+      const auto ssid = w["ssid"].as<std::string>();
+      const auto password = w["password"].isNull() ? std::string() : w["password"].as<std::string>();
+      const bool open = w["open"].as<bool>();
+      if (!web::network_update(old.wifi[i], ssid, password, open, out.wifi[i])) return false;
+    }
+    for (unsigned i = 0; i < 2; ++i) {
+      const char *key = i == 0 ? "alphaess" : "acthor";
+      if (!r[key].is<JsonObject>()) return false;
+      JsonObject e = r[key];
+      if (!keys(e, std::array{"host", "port", "unit_id", "via_proxy"}) || !e["host"].is<const char *>() ||
+          !e["port"].is<uint16_t>() || !e["unit_id"].is<uint8_t>() || !e["via_proxy"].is<bool>()) return false;
+      out.endpoints[i] = {e["host"].as<std::string>(), e["port"].as<uint16_t>(),
+                          e["unit_id"].as<uint8_t>(), e["via_proxy"].as<bool>()};
+    }
+    return true;
+  });
+  if (!parsed) error = "Einrichtung unvollstaendig oder Passwort fuer neues WLAN fehlt";
+  else error = web::validate(out);
+  if (error.empty() && out.wifi_configured != (!out.wifi[0].ssid.empty() || !out.wifi[1].ssid.empty()))
+    error = "WLAN-Einrichtung widerspruechlich";
+  return error.empty();
+}
+
+bool Gateway::save_config_(const web::Config &config) {
+  const auto body = config_json_(config, true);
+  if (body.empty() || body.size() > web::HttpRequestBody::MAX_BYTES) return false;
+  nvs_handle_t handle;
+  if (nvs_open("alphaess2mqtt", NVS_READWRITE, &handle) != ESP_OK) return false;
+  const bool saved = nvs_set_blob(handle, "config_v1", body.data(), body.size()) == ESP_OK && nvs_commit(handle) == ESP_OK;
+  nvs_close(handle);
+  return saved;
+}
+
+std::string Gateway::status_json_() {
+  xSemaphoreTake(web_mutex_, portMAX_DELAY);
+  const uint32_t now = millis();
+  const auto result = web::build_json([&](JsonObject r) {
+    r["name"] = config_.name; r["revision"] = config_.revision; r["csrf"] = csrf_;
+    r["device_id"] = get_mac_address(); r["uptime_seconds"] = now / 1000;
+    r["restarting"] = restart_requested_.load(); r["paused"] = paused_.load();
+    r["boot_message"] = boot_message_; r["poll_seconds"] = config_.poll_seconds;
+    r["wifi_connected"] = web_wifi_connected_; r["wifi_ssid"] = web_ssid_;
+    r["ip"] = web_ip_; r["rssi"] = web_rssi_; r["ap_ssid"] = web_ap_ssid_;
+    r["heap_free"] = esp_get_free_heap_size(); r["heap_minimum"] = esp_get_minimum_free_heap_size();
+    auto features = r["features"].to<JsonObject>();
+    features["mqtt"] = false; features["internal_proxy"] = false;
+    auto devices = r["devices"].to<JsonArray>();
+    for (unsigned i = 0; i < 2; ++i) {
+      const auto &v = views_[i]; const auto &e = config_.endpoints[i];
+      auto d = devices.add<JsonObject>();
+      d["id"] = i == 0 ? "alphaess" : "acthor";
+      d["name"] = i == 0 ? "AlphaESS" : "AC-THOR 9s";
+      d["host"] = e.host; d["port"] = e.port; d["unit_id"] = e.unit;
+      d["via_proxy"] = e.via_proxy; d["configured"] = e.host != "0.0.0.0";
+      d["connected"] = v.connected; d["message"] = v.message;
+      d["attempts"] = v.attempts; d["successes"] = v.successes; d["failures"] = v.failures;
+      d["duration_ms"] = v.duration_ms; d["exception"] = v.exception;
+      const uint32_t age = now - v.last_ok_ms;
+      d["fresh"] = v.have_values && v.connected && web_wifi_connected_ && !paused_.load() &&
+          !restart_requested_.load() && age <= uint32_t(config_.poll_seconds) * 2000U + 3000U;
+      if (v.have_values) d["age_seconds"] = age / 1000; else d["age_seconds"] = nullptr;
+      auto values = d["values"].to<JsonObject>();
+      const std::array<const char *, 6> names{"status_code", "relay_state", "load_state", "power", "solar_share", "grid_share"};
+      for (unsigned n = 0; n < (i == 0 ? 1U : 6U); ++n) {
+        const char *key = i == 0 ? "grid_register_raw" : names[n];
+        if (v.have_values) values[key] = v.values[n]; else values[key] = nullptr;
+      }
+    }
+  });
+  xSemaphoreGive(web_mutex_);
+  return result;
+}
+
+bool Gateway::canHandle(AsyncWebServerRequest *request) const {
+  char buffer[AsyncWebServerRequest::URL_BUF_SIZE];
+  auto url = request->url_to(buffer);
+  if (url == "/") return !request->hasParam("esphome");
+  return url == "/gateway" || url.starts_with("/gateway/");
+}
+
+void Gateway::serve_json_(AsyncWebServerRequest *request, int code, const std::string &body) {
+  auto *response = request->beginResponse(body.empty() ? 500 : code, "application/json; charset=utf-8",
+      body.empty() ? "{\"error\":\"Antwortspeicher erschoepft\"}" : body);
+  const char *status = code == 202 ? "202 Accepted" : code == 400 ? "400 Bad Request" :
+      code == 403 ? "403 Forbidden" : code == 404 ? "404 Not Found" : code == 405 ? "405 Method Not Allowed" :
+      code == 409 ? "409 Conflict" : nullptr;
+  if (status && !body.empty()) httpd_resp_set_status(*request, status);
+  response->addHeader("Cache-Control", "no-store");
+  response->addHeader("X-Content-Type-Options", "nosniff");
+  request->send(response);
+}
+
+void Gateway::handleBody(AsyncWebServerRequest *request, uint8_t *data, size_t len, size_t index, size_t total) {
+  if (index == 0) body_request_ = request;
+  request_body_.append(data, len, index, total);
+}
+
+void Gateway::handleRequest(AsyncWebServerRequest *request) {
+  std::string body;
+  const bool complete = body_request_ == request && request_body_.take(request->contentLength(), body);
+  body_request_ = nullptr; request_body_.reset();
+  char buffer[AsyncWebServerRequest::URL_BUF_SIZE];
+  auto url = request->url_to(buffer);
+  auto fail = [&](int code, const std::string &message) {
+    serve_json_(request, code, web::build_json([&](JsonObject r) { r["error"] = message; }));
+  };
+  if (request->method() == HTTP_GET) {
+    if (url == "/" || url == "/gateway" || url == "/gateway/") {
+      auto *response = request->beginResponse(200, "text/html; charset=utf-8",
+          reinterpret_cast<const uint8_t *>(GATEWAY_PAGE), sizeof(GATEWAY_PAGE) - 1);
+      response->addHeader("Cache-Control", "no-store");
+      response->addHeader("X-Frame-Options", "DENY");
+      response->addHeader("X-Content-Type-Options", "nosniff");
+      response->addHeader("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'");
+      request->send(response); return;
+    }
+    if (url == "/gateway/api/status") { serve_json_(request, 200, status_json_()); return; }
+    if (url == "/gateway/api/firmware") { serve_json_(request, 200, firmware_json_()); return; }
+    if (url == "/gateway/api/config") {
+      xSemaphoreTake(web_mutex_, portMAX_DELAY); auto config = config_; xSemaphoreGive(web_mutex_);
+      serve_json_(request, 200, config_json_(config, false)); return;
+    }
+    fail(405, "POST erforderlich"); return;
+  }
+  if (request->method() != HTTP_POST) { fail(405, "Methode nicht erlaubt"); return; }
+  const auto origin = request->get_header("Origin"), host = request->get_header("Host"), token = request->get_header("X-Gateway-Token");
+  if (!origin || !host || !token || !web::allow_write(*origin, *host, *token, csrf_)) { fail(403, "Seite neu laden und erneut versuchen"); return; }
+  const auto content_type = request->get_header("Content-Type");
+  if (!complete || !content_type || content_type->find("application/json") != 0 ||
+      request->contentLength() > web::HttpRequestBody::MAX_BYTES) { fail(400, "Vollstaendiges JSON erforderlich"); return; }
+  if (url == "/gateway/api/firmware/check" || url == "/gateway/api/firmware/install") {
+    const bool install = url == "/gateway/api/firmware/install";
+    std::string version, error;
+    const bool valid = json::parse_json(body, [&](JsonObject r) {
+      if (!install) return r.size() == 0;
+      if (r.size() != 2 || !r["confirm"].is<bool>() || !r["confirm"].as<bool>() || !r["version"].is<const char *>()) return false;
+      version = r["version"].as<std::string>(); return version.size() <= 32;
+    });
+    if (!valid) { fail(400, "Angezeigte Version und Bestaetigung erforderlich"); return; }
+    if (!firmware_request_(install, version, error)) { fail(409, error); return; }
+    serve_json_(request, 202, "{\"accepted\":true}"); return;
+  }
+  if (url == "/gateway/api/poll") {
+    if (!json::parse_json(body, [](JsonObject r) { return r.size() == 0; })) { fail(400, "Leeres JSON-Objekt erwartet"); return; }
+    if (paused_.load() || restart_requested_.load()) { fail(409, "Gateway wird neu gestartet oder aktualisiert"); return; }
+    update(); serve_json_(request, 202, "{\"accepted\":true}"); return;
+  }
+  if (url != "/gateway/api/config") { fail(404, "Nicht gefunden"); return; }
+  xSemaphoreTake(web_mutex_, portMAX_DELAY);
+  web::Config next;
+  std::string error;
+  if (!decode_config_(body, config_, next, error)) { xSemaphoreGive(web_mutex_); fail(400, error); return; }
+  if (next.revision != config_.revision || config_.revision == UINT32_MAX || restart_requested_.load() ||
+      firmware_action_ || firmware_state_.checking || firmware_state_.installing) {
+    xSemaphoreGive(web_mutex_); fail(409, "Einrichtung geaendert oder Vorgang aktiv; neu laden"); return;
+  }
+  ++next.revision;
+  if (!save_config_(next)) { xSemaphoreGive(web_mutex_); fail(500, "Speichern fehlgeschlagen; bisheriger Stand bleibt aktiv"); return; }
+  config_ = next;
+  restart_requested_ = true;
+  xSemaphoreGive(web_mutex_);
+  serve_json_(request, 200, "{\"saved\":true,\"restarting\":true}");
+}
+}  // namespace esphome::alphaess_gateway
