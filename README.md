@@ -114,7 +114,7 @@ Clientverbindungen werden unterstützt. [Grenzen und Prüfbericht](docs/internal
 
 ## Noch offen
 
-AlphaESS-Tagesenergien, weitere Modellregister und Wallboxdaten; optionaler
+AlphaESS-Tagesenergien, weitere Modellregister und Wallboxdaten;
 reale Proxyabnahme; Übernahme bestehender HASS-Energiezähler; produktive
 Topic-/Unitzuordnung, reale Broker-/TLS-/NVS-/Dauerabnahme und Releasepakete.
 Der externe Proxy ist als konfigurierbarer Leseendpunkt verwendbar.
