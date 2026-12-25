@@ -1,4 +1,4 @@
-name: Gateway checks
+name: AlphaESS2MQTT checks
 on:
   pull_request:
   push:
@@ -11,14 +11,13 @@ permissions:
   contents: read
 jobs:
   host-tests:
-    # CommonCrypto host adapters need macOS; avoid the constrained ARM pool.
-    runs-on: macos-15-intel
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-python@v5
         with:
-          node-version: '22'
+          python-version: '3.12'
       - run: bash tools/test.sh
   firmware:
     runs-on: ubuntu-latest
@@ -32,4 +31,4 @@ jobs:
       - run: esphome config firmware/esp32.yaml
       - run: esphome config firmware/esp32-test.yaml
       - run: esphome compile firmware/esp32.yaml
-      - run: python tools/test_gateway_json.py
+      - run: python tools/check_partitions.py firmware/.esphome/build/alphaess2mqtt/partitions.csv firmware/.esphome/build/alphaess2mqtt/.pioenvs/alphaess2mqtt/firmware.bin

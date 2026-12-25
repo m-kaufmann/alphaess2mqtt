@@ -48,3 +48,33 @@ simulierte TCP-Antworten; ESPHome-Konfigurationsprüfung und vollständiger
 ESP32-Build. WLAN-, OTA- und Dauerbetriebsabnahme brauchen reale Hardware.
 
 Noch keine Releases, kein automatisches Veröffentlichen, kein Geräteupload.
+
+## Erster implementierter Zwischenstand
+
+Eigener Firmware-Einstieg `firmware/esp32.yaml`, zwei getrennte FC03-Leseadapter,
+feste Antwortgrößen und ein absolutes Drei-Sekunden-Budget je Gerätezyklus.
+Endpunkte sind derzeit IPv4-Adressen im YAML; 0.0.0.0 deaktiviert die Quelle.
+Der spätere externe Proxy wird bereits durch diese Endpunktwahl unterstützt.
+Ein interner Proxy-Server ist noch nicht implementiert.
+
+AlphaESS liefert zunächst nur Register 0x0022 als unveränderten uint16-Rohwert;
+physikalische Einheit und Vorzeichen werden nicht behauptet. AC-THOR liest
+1002, 1057/1058 und 1082/1083/1084 als drei zusammenhängende Gruppen und
+veröffentlicht nur vollständige erfolgreiche Zyklen. Hauptschleife und Worker
+tauschen ausschließlich feste Snapshots über begrenzte Warteschlangen aus.
+Bei WLAN-Wechsel verhindern Generationen die Veröffentlichung alter Antworten.
+
+Die lokale Website ist in diesem Paket noch die eingebettete ESPHome-Diagnose,
+nicht die geplante eigene Gateway-Website. Laufzeitkonfiguration, MQTT,
+Tagesenergien, persistente Einrichtung und der bestätigte Web-OTA-Ablauf folgen.
+Der automatische Web-Upload des Captive Portals wird im Grundprofil nicht
+eingebunden. Die eigene HTTPS-Komponente und die angepasste OTA-Policy sind
+vorbereitet; deren Web-Bedienung ist noch nicht angebunden. Test-/Stable-
+Manifeste und Firmwaredownloads werden noch nicht veröffentlicht.
+
+Lokale Prüfung vor dem Implementierungscommit: C++-Hosttests mit ASan/UBSan
+erfolgreich; sechs TCP-Simulatortests auf 127.0.0.1 erfolgreich (Fragmentierung,
+falsche Transaktion, Exception, abgeschnittene Antwort, Zeitbudget und langsame
+Teilantworten). ESPHome 2026.10.1 akzeptiert das Firmwareprofil. Vollständiger
+Docker-Firmwarebuild und Partitionsprüfung laufen bzw. stehen noch aus; deren
+Ergebnis wird separat nachgeführt. Kein Hardware- oder Live-Gerätenachweis.

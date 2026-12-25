@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <string>
 
-namespace esphome::fritzbox_aha::firmware {
+namespace esphome::alphaess_gateway::firmware {
 // The stable channel intentionally accepts only complete numeric release versions.
 inline bool version(const std::string &text, std::array<unsigned, 3> &out, bool current = false) {
   std::string s = text;
@@ -38,9 +38,9 @@ inline std::string reject(const Candidate &c, uint32_t now) {
   std::array<unsigned,3> old{}, next{};
   if (!version(c.current, old, true) || !version(c.latest, next)) return "Versionsformat nicht freigegeben";
   if (!(next > old || (next == old && c.current != c.latest))) return "Gleiche oder aeltere Version gesperrt";
-  const std::string expected = "https://m-kaufmann.github.io/fritz2mqtt/firmware/esp32-4mb-v1/" + c.latest + "/firmware.ota.bin";
+  const std::string expected = "https://m-kaufmann.github.io/alphaess2mqtt/firmware/esp32-4mb-v1/" + c.latest + "/firmware.ota.bin";
   if (c.url != expected) return "Firmwarequelle oder Hardwareprofil nicht freigegeben";
   if (c.md5.size() != 32 || c.md5.find_first_not_of("0123456789abcdefABCDEF") != std::string::npos) return "Firmwarepruefsumme fehlt oder ist ungueltig";
   return "";
 }
-}  // namespace esphome::fritzbox_aha::firmware
+}  // namespace esphome::alphaess_gateway::firmware

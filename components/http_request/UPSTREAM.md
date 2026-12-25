@@ -9,4 +9,6 @@ Local changes:
   negative header-length rejection and bounded body reads.
 
 Other files are unchanged upstream sources. Update the pinned component as one
-versioned unit. The shared deadline is also used by the local AHA HTTP worker.
+versioned unit. The upstream FRITZ2MQTT deadline was also used by its AHA worker.
+That device-specific worker is not part of AlphaESS2MQTT; this component is
+retained for HTTPS/update transport with its original license and corrections.
