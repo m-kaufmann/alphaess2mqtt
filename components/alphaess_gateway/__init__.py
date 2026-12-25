@@ -2,6 +2,7 @@
 import esphome.codegen as cg
 import esphome.config_validation as cv
 from esphome.components import binary_sensor, sensor, socket, text_sensor
+from esphome.components import esp32
 from esphome.components.http_request.update import HttpRequestUpdate
 from esphome.const import CONF_ID
 
@@ -23,11 +24,21 @@ def endpoint_schema(unit, fields):
         options = {"accuracy_decimals": 0}
         if watts:
             options.update(unit_of_measurement="W", device_class="power", state_class="measurement")
+        elif key.endswith("_energy"):
+            options.update(unit_of_measurement="kWh", device_class="energy", state_class="total_increasing", accuracy_decimals=3)
+        elif key == "battery_soc":
+            options.update(unit_of_measurement="%", device_class="battery", state_class="measurement", accuracy_decimals=1)
         values[cv.Optional(key)] = sensor.sensor_schema(**options)
     return cv.Schema(values)
 
 
-ALPHA_FIELDS = {"grid_register_raw": False}
+ALPHA_FIELDS = {"grid_register_raw": False, "grid_power": True, "grid_import_energy": False,
+                "grid_export_energy": False, "battery_soc": False, "battery_status": False,
+                "battery_power": True, "battery_charge_energy": False, "battery_discharge_energy": False,
+                "inverter_power": True, "pv1_power": True, "pv2_power": True, "pv3_power": True,
+                "pv_meter_power": True, "inverter_pv_energy": False, "inverter_mode": False,
+                "system_pv_energy": False, "system_fault": False, "pv_dc_power": True,
+                "pv_total_power": True, "house_power": True}
 ACTHOR_FIELDS = {"status_code": False, "relay_state": False, "load_state": False,
                  "power": True, "solar_share": True, "grid_share": True}
 
@@ -38,13 +49,17 @@ CONFIG_SCHEMA = cv.All(
         cv.Optional("alphaess", default={}): endpoint_schema(85, ALPHA_FIELDS),
         cv.Optional("acthor", default={}): endpoint_schema(1, ACTHOR_FIELDS),
     }).extend(cv.polling_component_schema("5s")),
-    socket.consume_sockets(2, "alphaess_gateway"),
+    socket.consume_sockets(3, "alphaess_gateway"),
 )
 
 
 async def to_code(config):
     var = cg.new_Pvariable(config[CONF_ID])
     await cg.register_component(var, config)
+    esp32.include_builtin_idf_component("mqtt")
+    esp32.add_idf_sdkconfig_option("CONFIG_MBEDTLS_CERTIFICATE_BUNDLE", True)
+    esp32.add_idf_sdkconfig_option("CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_DEFAULT_FULL", True)
+    esp32.add_idf_sdkconfig_option("CONFIG_MQTT_OUTBOX_EXPIRED_TIMEOUT_MS", 1000)
     if "firmware_update" in config:
         cg.add_define("USE_ALPHAESS2MQTT_UPDATE")
         updater = await cg.get_variable(config["firmware_update"])

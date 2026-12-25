@@ -17,11 +17,15 @@ class Preview:
     def __init__(self):
         self.lock = threading.RLock()
         self.scenario = "ready"
-        self.config = {"schema": 1, "revision": 1, "name": "AlphaESS2MQTT Vorschau", "poll_seconds": 5,
+        self.config = {"schema": 2, "revision": 1, "name": "AlphaESS2MQTT Vorschau", "poll_seconds": 5,
                        "wifi_configured": True, "wifi": [{"ssid": "Labor-WLAN", "password_set": True, "open": False},
                                                          {"ssid": "", "password_set": False, "open": False}],
                        "alphaess": {"host": "192.0.2.10", "port": 502, "unit_id": 85, "via_proxy": True},
                        "acthor": {"host": "192.0.2.20", "port": 502, "unit_id": 1, "via_proxy": False}}
+        self.config["pv_meter_mode"] = 0
+        self.config["mqtt"] = dict(enabled=False, host="", port=8883, tls=True, username="", password_set=False,
+                                   interval=30, boiler_relay=0, alpha_base="", acthor_topic="", status_base="")
+        self.mqtt_password = ""
         self.current = "0.1.0-dev"
         self.latest = ""
         self.install_started = None
@@ -33,12 +37,21 @@ class Preview:
         configured = self.scenario != "empty"
         fresh = self.scenario not in ("stale", "offline", "empty")
         devices = []
-        for key, name, values in (("alphaess", "AlphaESS", {"grid_register_raw": 754}),
+        for key, name, values in (("alphaess", "AlphaESS", {"grid_register_raw": 754, "grid_power": -350, "battery_soc": 62.5, "battery_power": 0,
+                                     "battery_status": 257, "inverter_power": 1450, "pv1_power": 1000, "pv2_power": 650,
+                                     "pv3_power": 0, "pv_dc_power": 1650, "pv_meter_power": 0, "pv_total_power": None,
+                                     "house_power": None, "grid_import_energy": 1234.56, "grid_export_energy": 2345.67,
+                                     "battery_charge_energy": 345.6, "battery_discharge_energy": 456.7,
+                                     "inverter_pv_energy": 5678.9, "system_pv_energy": 6789.0, "inverter_mode": 1,
+                                     "system_fault": 0}),
                                   ("acthor", "AC-THOR 9s", {"status_code": 9, "relay_state": 0,
                                    "load_state": 1, "power": 1240, "solar_share": 1240, "grid_share": 0})):
+            if key == "alphaess" and self.config["pv_meter_mode"]:
+                values["house_power"] = 1100
+                values["pv_total_power"] = 1650
             endpoint = self.config[key]
             devices.append(dict(endpoint, id=key, name=name, configured=configured, fresh=fresh,
-                                connected=fresh, message="Lesezyklus erfolgreich" if fresh else "Nicht eingerichtet" if not configured else "Zeitbudget überschritten",
+                                complete=fresh, quality={k: {"valid": fresh and v is not None, "age_seconds": 2 if fresh and v is not None else 245 if configured and v is not None else None} for k, v in values.items()}, connected=fresh, message="Lesezyklus erfolgreich" if fresh else "Nicht eingerichtet" if not configured else "Zeitbudget überschritten",
                                 attempts=420, successes=418, failures=2, duration_ms=24,
                                 age_seconds=2 if fresh else 245 if configured else None, exception=0,
                                 values=values if configured else {k: None for k in values}))
@@ -48,7 +61,10 @@ class Preview:
                 "boot_message": "", "poll_seconds": self.config["poll_seconds"],
                 "wifi_connected": self.scenario != "offline", "wifi_ssid": "Labor-WLAN", "ip": "192.0.2.30",
                 "rssi": -54, "ap_ssid": "AlphaESS2MQTT-PREVIEW", "heap_free": 145600, "heap_minimum": 131800,
-                "features": {"mqtt": False, "internal_proxy": False}, "devices": devices}
+                "features": {"mqtt": True, "internal_proxy": False}, "devices": devices,
+                "mqtt": {"enabled": self.config["mqtt"]["enabled"], "connected": self.config["mqtt"]["enabled"],
+                         "message": "Simulation: verbunden" if self.config["mqtt"]["enabled"] else "Deaktiviert", "queued": 0, "dropped": 0},
+                "acthor_energy": {"day": 20261225, "complete": False, "boiler": .2, "puffer": 1.4, "save_failed": False}}
 
     def firmware(self):
         progress = 0
@@ -72,7 +88,7 @@ class Preview:
         if body.get("revision") != self.config["revision"]:
             return 409, {"error": "Einrichtungsstand geändert; neu laden"}
         try:
-            if body["schema"] != 1 or not 5 <= body["poll_seconds"] <= 300 or not body["name"].strip():
+            if body["schema"] != 2 or not 5 <= body["poll_seconds"] <= 300 or not body["name"].strip():
                 raise ValueError()
             for key in ("alphaess", "acthor"):
                 endpoint = body[key]
@@ -96,11 +112,26 @@ class Preview:
                 elif ssid != self.config["wifi"][index]["ssid"] or not passwords[index]:
                     raise ValueError()
                 network["password_set"] = bool(passwords[index])
+            mqtt = next_config["mqtt"]
+            mqtt_password = self.mqtt_password
+            password = mqtt.pop("password", "")
+            clear = mqtt.pop("clear_password", False)
+            if clear and password:
+                raise ValueError()
+            same = all(mqtt[k] == self.config["mqtt"][k] for k in ("host", "port", "tls", "username"))
+            if clear:
+                mqtt_password = ""
+            elif password:
+                mqtt_password = password
+            elif not same and mqtt_password:
+                raise ValueError()
+            mqtt["password_set"] = bool(mqtt_password)
             next_config["revision"] += 1
         except (KeyError, ValueError, TypeError):
             return 400, {"error": "Einrichtung unvollständig oder ungültig"}
         self.config = next_config
         self.passwords = passwords
+        self.mqtt_password = mqtt_password
         self.restart_until = time.monotonic() + 2
         return 200, {"saved": True, "restarting": True}
 

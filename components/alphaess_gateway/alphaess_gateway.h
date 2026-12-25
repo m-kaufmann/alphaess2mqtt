@@ -14,6 +14,9 @@
 #include "web_config.h"
 #include "http_request_body.h"
 #include "firmware_policy.h"
+#include "alpha_profile.h"
+#include "day_energy.h"
+#include "mqtt_client.h"
 #ifdef USE_ALPHAESS2MQTT_UPDATE
 #include "esphome/components/http_request/update/http_request_update.h"
 #endif
@@ -40,7 +43,8 @@ class Gateway : public PollingComponent, public AsyncWebHandler {
 
  protected:
   struct Snapshot {
-    std::array<uint16_t, 6> values{};
+    std::array<double, telemetry::COUNT> values{};
+    uint32_t valid=0, attempted=0;
     modbus::TransportState state = modbus::TransportState::IO;
     uint8_t exception = 0;
     uint32_t generation = 0;
@@ -52,7 +56,7 @@ class Gateway : public PollingComponent, public AsyncWebHandler {
     uint8_t unit = 1;
     binary_sensor::BinarySensor *connected = nullptr;
     text_sensor::TextSensor *diagnostic = nullptr;
-    std::array<sensor::Sensor *, 6> values{};
+    std::array<sensor::Sensor *, telemetry::COUNT> values{};
     QueueHandle_t requests = nullptr;
     QueueHandle_t snapshots = nullptr;
     TaskHandle_t task = nullptr;
@@ -67,7 +71,9 @@ class Gateway : public PollingComponent, public AsyncWebHandler {
   std::atomic<bool> wifi_ready_{false};
   std::atomic<uint32_t> generation_{0};
   struct DeviceView {
-    std::array<uint16_t, 6> values{};
+    std::array<double, telemetry::COUNT> values{};
+    std::array<uint32_t, telemetry::COUNT> observed{};
+    uint32_t valid=0, known=0;
     uint32_t attempts = 0, successes = 0, failures = 0, last_ok_ms = 0, duration_ms = 0;
     bool have_values = false, connected = false;
     uint8_t exception = 0;
@@ -104,5 +110,19 @@ class Gateway : public PollingComponent, public AsyncWebHandler {
   void firmware_changed_();
   bool firmware_request_(bool install, const std::string &version, std::string &error);
   std::string firmware_json_();
+  esp_mqtt_client_handle_t mqtt_client_=nullptr;
+  std::atomic<bool> mqtt_connected_{false}, mqtt_rebuild_{false};
+  std::atomic<uint32_t> mqtt_connections_{0}, mqtt_errors_{0};
+  std::string mqtt_id_, mqtt_will_topic_;
+  web::Mqtt mqtt_config_;
+  uint32_t mqtt_seen_connection_=0, mqtt_next_start_=0, mqtt_last_publish_=0, mqtt_queued_=0, mqtt_dropped_=0;
+  bool mqtt_started_=false;
+  telemetry::DayEnergy day_energy_;
+  uint32_t energy_tick_at_=0, energy_saved_at_=0;
+  bool energy_save_failed_=false, energy_restored_=false;
+  static void mqtt_event_(void *arg, esp_event_base_t base, int32_t event, void *data);
+  void mqtt_tick_();
+  void energy_tick_();
+  bool field_fresh_(const DeviceView &view, unsigned field, uint32_t now) const;
 };
 }  // namespace esphome::alphaess_gateway

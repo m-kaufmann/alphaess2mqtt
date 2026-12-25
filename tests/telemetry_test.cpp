@@ -1,0 +1,62 @@
+#include "alpha_profile.h"
+#include "mqtt_output.h"
+#include <cassert>
+#include <iostream>
+#include <limits>
+using namespace esphome::alphaess_gateway;
+int main() {
+  using namespace telemetry;
+  const auto near=[](double a,double b){return std::abs(a-b)<1e-8;};
+  std::array<double,COUNT> values{};
+  uint16_t grid[]{0xffff,0xfc18};
+  auto valid=decode({0x21,2},grid,values);
+  assert((valid&bit(GRID)) && values[GRID]==-1000 && values[RAW]==64536);
+  uint16_t soc[]{625,257};
+  valid=decode({0x102,2},soc,values);
+  assert(near(values[SOC],62.5) && values[BAT_STATUS]==257 && (valid&bit(SOC)));
+  soc[0]=1001; valid=decode({0x102,2},soc,values);
+  assert(!(valid&bit(SOC)) && (valid&bit(BAT_STATUS))); // One bad value does not poison its neighbour.
+  uint16_t battery[]{0,12345,0,23456,0,286,0xfc18};
+  valid=decode({0x120,7},battery,values);
+  assert(values[BAT_POWER]==-1000 && near(values[CHARGE_KWH],1234.5) && near(values[DISCHARGE_KWH],2345.6));
+  uint16_t counter[]{1,0,0,100};
+  decode({0x10,4},counter,values);
+  assert(near(values[EXPORT_KWH],655.36) && values[IMPORT_KWH]==1);
+  counter[0]=counter[1]=0xffff; valid=decode({0x10,4},counter,values); assert(!(valid&bit(EXPORT_KWH)));
+  values[GRID]=-1000; values[INV_POWER]=1500; values[PV1]=1000; values[PV2]=2000; values[PV3]=0; values[PV_METER]=400;
+  valid=bit(GRID)|bit(INV_POWER)|bit(PV1)|bit(PV2)|bit(PV3)|bit(PV_METER);
+  auto derived=derive(values,valid,0); assert((derived&bit(PV_DC)) && !(derived&bit(HOUSE)) && !(derived&bit(PV_TOTAL)));
+  derived=derive(values,valid,2); assert(values[HOUSE]==900 && values[PV_TOTAL]==3400 && (derived&bit(HOUSE)));
+  derived=derive(values,valid,3); assert(values[HOUSE]==100 && values[PV_TOTAL]==2600 && (derived&bit(HOUSE)));
+  derived=derive(values,valid&~bit(PV2),2); assert(!(derived&bit(PV_DC)) && !(derived&bit(PV_TOTAL)));
+  DayEnergy energy;
+  energy.observe(1000,100000,20261225,43200,3600,0,0,true,13000);
+  energy.observe(11000,100010,20261225,43210,3600,0,0,true,13000);
+  assert(std::abs(energy.boiler-.01)<1e-10 && !energy.complete);
+  energy.observe(31000,100030,20261225,43230,3600,0,0,true,13000);
+  assert(std::abs(energy.boiler-.01)<1e-10 && !energy.complete); // Never integrate a gap.
+  energy.observe(41000,100040,20261225,86398,3600,1,0,true,13000);
+  energy.observe(46000,100045,20261226,3,3600,1,0,true,13000);
+  assert(energy.complete && energy.boiler==0 && std::abs(energy.puffer-.003)<1e-10);
+  energy.observe(51000,100050,20261226,8,3600,1,0,false,13000); assert(!energy.complete);
+  energy.restore(20261226,1,2); assert(!energy.complete && energy.boiler==1 && energy.puffer==2);
+  energy.observe(100000,100100,20261226,58,3600,0,0,true,13000); assert(energy.boiler==1);
+  energy.observe(105000,100000,20261226,63,3600,0,0,true,13000); assert(!energy.complete && energy.boiler==1); // Wall-clock jump.
+  web::Mqtt mqtt; mqtt.enabled=true; mqtt.alpha_base="oxolon/L/30/alphaess"; mqtt.acthor_topic="oxolon/L/28/acthor"; mqtt.status_base="oxolon/L/30/gateway"; mqtt.host="broker.example";
+  assert(web::validate_mqtt(mqtt).empty());
+  auto invalid=mqtt; invalid.alpha_base="oxolon/#"; assert(!web::validate_mqtt(invalid).empty());
+  invalid=mqtt; invalid.acthor_topic=mqtt.alpha_base+"/grid_power"; assert(!web::validate_mqtt(invalid).empty());
+  std::array<double,COUNT> heater{}; heater[1]=0; heater[3]=3600;
+  auto output=messages(mqtt,values,bit(GRID)|bit(SOC),heater,true,energy,"2026-12-26 12:00:00");
+  assert(output.size()==3 && output[0].payload=="-1000");
+  assert(output.back().payload.find("\"boiler_leistung\":3600")!=std::string::npos && output.back().payload.find("energie_heute")==std::string::npos);
+  energy.complete=true;
+  output=messages(mqtt,values,0,heater,true,energy,"2026-12-26 12:00:00");
+  assert(output.size()==1 && output[0].payload.find("\"puffer_energie_heute\":2")!=std::string::npos);
+  output=messages(mqtt,values,0,heater,true,energy,"2026-12-27 00:00:00"); assert(output[0].payload.find("energie_heute")==std::string::npos);
+  output=messages(mqtt,values,0,heater,false,energy,"2026-12-26 12:00:00"); assert(output.empty());
+  values[GRID]=std::numeric_limits<double>::quiet_NaN();
+  output=messages(mqtt,values,bit(GRID),heater,true,energy,"bad timestamp"); assert(output.empty());
+  assert(number(0)=="0" && number(20.4)=="20.4" && !timestamp("2026-12-26\"bad-data"));
+  std::cout << "AlphaESS decoding, per-field validity, PV role, day boundaries/gaps/restart and Oxolon MQTT messages passed\n";
+}

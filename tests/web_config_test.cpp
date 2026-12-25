@@ -23,6 +23,14 @@ int main() {
   assert(network_update(old, "Open network", "", true, next) && next.password.empty());
   assert(network_update(old, "", "", false, next) && next.ssid.empty() && next.password.empty());
   assert(network_update(old, "New network", "new-example-password", false, next));
+  Mqtt broker; broker.host="broker.example"; broker.password="test-password";
+  Mqtt changed=broker;
+  assert(mqtt_password_update(broker,changed,"",false) && changed.password==broker.password);
+  changed.host="other.example";
+  assert(!mqtt_password_update(broker,changed,"",false));
+  assert(mqtt_password_update(broker,changed,"",true) && changed.password.empty());
+  assert(mqtt_password_update(broker,changed,"replacement-password",false));
+  assert(!mqtt_password_update(broker,changed,"unexpected-password",true));
   assert(allow_write("http://gateway.local", "gateway.local", "token", "token"));
   assert(allow_write("http://127.0.0.1:8766", "127.0.0.1:8766", "token", "token"));
   assert(!allow_write("http://evil.example", "gateway.local", "token", "token"));

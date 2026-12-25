@@ -31,19 +31,21 @@ void Gateway::init_web_() {
   }
   nvs_handle_t handle;
   if (nvs_open("alphaess2mqtt", NVS_READONLY, &handle) == ESP_OK) {
-    size_t size = 0;
-    if (nvs_get_blob(handle, "config_v1", nullptr, &size) == ESP_OK && size && size <= web::HttpRequestBody::MAX_BYTES) {
-      std::string body(size, '\0'), error;
+    for (const char *key:{"config_v2","config_v1"}) {
+      size_t size=0;
+      if (nvs_get_blob(handle,key,nullptr,&size)!=ESP_OK) continue;
+      if (!size || size>web::HttpRequestBody::MAX_BYTES) { boot_message_="Gespeicherte Einrichtung ungueltig; vorheriger Stand oder Grundprofil aktiv"; continue; }
+      std::string body(size,'\0'),error;
       web::Config restored;
-      if (nvs_get_blob(handle, "config_v1", body.data(), &size) == ESP_OK && decode_config_(body, config_, restored, error))
-        config_ = restored;
-      else boot_message_ = "Gespeicherte Einrichtung ungueltig; Grundeinstellungen aktiv";
+      if (nvs_get_blob(handle,key,body.data(),&size)==ESP_OK && decode_config_(body,config_,restored,error)) { config_=restored; break; }
+      boot_message_="Gespeicherte Einrichtung ungueltig; vorheriger Stand oder Grundprofil aktiv";
     }
     nvs_close(handle);
   }
   for (unsigned i = 0; i < 2; ++i)
     set_endpoint(i, config_.endpoints[i].host, config_.endpoints[i].port, config_.endpoints[i].unit);
   set_update_interval(uint32_t(config_.poll_seconds) * 1000U);
+  mqtt_config_=config_.mqtt;
   auto *wifi = wifi::global_wifi_component;
   auto ap = wifi->get_ap();
   ap.set_ssid("AlphaESS2MQTT-" + get_mac_address().substr(6));
@@ -89,12 +91,19 @@ void Gateway::web_tick_() {
   }
   xSemaphoreGive(web_mutex_);
   firmware_tick_();
+  mqtt_tick_();
 }
 
 std::string Gateway::config_json_(const web::Config &c, bool secrets) {
   return web::build_json([&](JsonObject r) {
-    r["schema"] = 1; r["revision"] = c.revision; r["name"] = c.name;
-    r["poll_seconds"] = c.poll_seconds; r["wifi_configured"] = c.wifi_configured;
+    r["schema"] = 2; r["revision"] = c.revision; r["name"] = c.name;
+    r["poll_seconds"] = c.poll_seconds; r["pv_meter_mode"]=c.pv_meter_mode; r["wifi_configured"] = c.wifi_configured;
+    auto m=r["mqtt"].to<JsonObject>();
+    m["enabled"]=c.mqtt.enabled; m["host"]=c.mqtt.host; m["port"]=c.mqtt.port; m["tls"]=c.mqtt.tls;
+    m["username"]=c.mqtt.username; m["password_set"]=!c.mqtt.password.empty(); m["interval"]=c.mqtt.interval;
+    m["alpha_base"]=c.mqtt.alpha_base; m["acthor_topic"]=c.mqtt.acthor_topic; m["status_base"]=c.mqtt.status_base;
+    m["boiler_relay"]=c.mqtt.boiler_relay;
+    if (secrets) m["password"]=c.mqtt.password;
     auto networks = r["wifi"].to<JsonArray>();
     for (const auto &w : c.wifi) {
       auto row = networks.add<JsonObject>();
@@ -114,11 +123,30 @@ bool Gateway::decode_config_(const std::string &body, const web::Config &old,
                             web::Config &out, std::string &error) {
   out = old;
   const bool parsed = json::parse_json(body, [&](JsonObject r) {
-    if (!keys(r, std::array{"schema", "revision", "name", "poll_seconds", "wifi_configured", "wifi", "alphaess", "acthor"}) ||
-        !r["schema"].is<unsigned>() || r["schema"].as<unsigned>() != 1 ||
+    if (!keys(r, std::array{"schema", "revision", "name", "poll_seconds", "wifi_configured", "wifi", "alphaess", "acthor", "mqtt", "pv_meter_mode"}) ||
+        !r["schema"].is<unsigned>() || (r["schema"].as<unsigned>() != 1 && r["schema"].as<unsigned>() != 2) ||
         !r["revision"].is<uint32_t>() || !r["name"].is<const char *>() ||
         !r["poll_seconds"].is<uint16_t>() || !r["wifi_configured"].is<bool>() ||
         !r["wifi"].is<JsonArray>() || r["wifi"].size() != 2) return false;
+    if (!r["pv_meter_mode"].isNull()) {
+      if (!r["pv_meter_mode"].is<uint8_t>()) return false;
+      out.pv_meter_mode=r["pv_meter_mode"].as<uint8_t>();
+    }
+    if (!r["mqtt"].isNull()) {
+      if (!r["mqtt"].is<JsonObject>()) return false;
+      JsonObject m=r["mqtt"];
+      if (!keys(m,std::array{"enabled","host","port","tls","username","password","password_set","clear_password","interval","alpha_base","acthor_topic","status_base","boiler_relay"}) ||
+          !m["enabled"].is<bool>() || !m["tls"].is<bool>() || !m["port"].is<uint16_t>() || !m["interval"].is<uint16_t>() || !m["boiler_relay"].is<uint8_t>()) return false;
+      for (const char *key:{"host","username","alpha_base","acthor_topic","status_base"}) if (!m[key].is<const char *>()) return false;
+      if ((!m["password"].isNull() && !m["password"].is<const char *>()) || (!m["clear_password"].isNull() && !m["clear_password"].is<bool>())) return false;
+      auto &target=out.mqtt;
+      target.enabled=m["enabled"]; target.tls=m["tls"]; target.port=m["port"]; target.interval=m["interval"]; target.boiler_relay=m["boiler_relay"];
+      target.host=m["host"].as<std::string>(); target.username=m["username"].as<std::string>();
+      target.alpha_base=m["alpha_base"].as<std::string>(); target.acthor_topic=m["acthor_topic"].as<std::string>(); target.status_base=m["status_base"].as<std::string>();
+      const std::string password=m["password"].isNull()?std::string():m["password"].as<std::string>();
+      const bool clear=m["clear_password"].as<bool>();
+      if (!web::mqtt_password_update(old.mqtt,target,password,clear)) return false;
+    }
     out.revision = r["revision"].as<uint32_t>();
     out.name = r["name"].as<std::string>(); out.poll_seconds = r["poll_seconds"].as<uint16_t>();
     out.wifi_configured = r["wifi_configured"].as<bool>();
@@ -156,7 +184,7 @@ bool Gateway::save_config_(const web::Config &config) {
   if (body.empty() || body.size() > web::HttpRequestBody::MAX_BYTES) return false;
   nvs_handle_t handle;
   if (nvs_open("alphaess2mqtt", NVS_READWRITE, &handle) != ESP_OK) return false;
-  const bool saved = nvs_set_blob(handle, "config_v1", body.data(), body.size()) == ESP_OK && nvs_commit(handle) == ESP_OK;
+  const bool saved = nvs_set_blob(handle, "config_v2", body.data(), body.size()) == ESP_OK && nvs_commit(handle) == ESP_OK;
   nvs_close(handle);
   return saved;
 }
@@ -173,7 +201,13 @@ std::string Gateway::status_json_() {
     r["ip"] = web_ip_; r["rssi"] = web_rssi_; r["ap_ssid"] = web_ap_ssid_;
     r["heap_free"] = esp_get_free_heap_size(); r["heap_minimum"] = esp_get_minimum_free_heap_size();
     auto features = r["features"].to<JsonObject>();
-    features["mqtt"] = false; features["internal_proxy"] = false;
+    features["mqtt"] = true; features["internal_proxy"] = false;
+    auto mqtt=r["mqtt"].to<JsonObject>();
+    mqtt["enabled"]=config_.mqtt.enabled; mqtt["connected"]=mqtt_connected_.load(); mqtt["connections"]=mqtt_connections_.load();
+    mqtt["errors"]=mqtt_errors_.load(); mqtt["queued"]=mqtt_queued_; mqtt["dropped"]=mqtt_dropped_;
+    mqtt["message"]=!config_.mqtt.enabled?"Deaktiviert":mqtt_connected_.load()?"Verbunden; nur Ausgabe":"Warte auf Broker/WLAN/Uhrzeit";
+    auto energy=r["acthor_energy"].to<JsonObject>(); energy["day"]=day_energy_.day; energy["complete"]=day_energy_.complete;
+    energy["boiler"]=day_energy_.boiler; energy["puffer"]=day_energy_.puffer; energy["save_failed"]=energy_save_failed_;
     auto devices = r["devices"].to<JsonArray>();
     for (unsigned i = 0; i < 2; ++i) {
       const auto &v = views_[i]; const auto &e = config_.endpoints[i];
@@ -186,15 +220,25 @@ std::string Gateway::status_json_() {
       d["attempts"] = v.attempts; d["successes"] = v.successes; d["failures"] = v.failures;
       d["duration_ms"] = v.duration_ms; d["exception"] = v.exception;
       const uint32_t age = now - v.last_ok_ms;
-      d["fresh"] = v.have_values && v.connected && web_wifi_connected_ && !paused_.load() &&
-          !restart_requested_.load() && age <= uint32_t(config_.poll_seconds) * 2000U + 3000U;
+      d["fresh"] = false;
       if (v.have_values) d["age_seconds"] = age / 1000; else d["age_seconds"] = nullptr;
       auto values = d["values"].to<JsonObject>();
+      auto quality = d["quality"].to<JsonObject>();
       const std::array<const char *, 6> names{"status_code", "relay_state", "load_state", "power", "solar_share", "grid_share"};
-      for (unsigned n = 0; n < (i == 0 ? 1U : 6U); ++n) {
-        const char *key = i == 0 ? "grid_register_raw" : names[n];
-        if (v.have_values) values[key] = v.values[n]; else values[key] = nullptr;
+      bool any_fresh=false;
+      bool complete=true;
+      for (unsigned n=0;n<(i==0 ? telemetry::COUNT : 6U);++n) {
+        const char *key=i==0 ? telemetry::NAMES[n] : names[n];
+        if (v.known&telemetry::bit(n)) values[key]=v.values[n]; else values[key]=nullptr;
+        auto q=quality[key].to<JsonObject>();
+        const bool fresh=field_fresh_(v,n,now); any_fresh|=fresh;
+        if (n<(i==0 ? telemetry::PV_DC : 6U)) complete&=fresh;
+        q["valid"]=fresh;
+        if (v.known&telemetry::bit(n)) q["age_seconds"]=uint32_t(now-v.observed[n])/1000; else q["age_seconds"]=nullptr;
       }
+      d["fresh"]=any_fresh;
+      d["complete"]=complete;
+
     }
   });
   xSemaphoreGive(web_mutex_);

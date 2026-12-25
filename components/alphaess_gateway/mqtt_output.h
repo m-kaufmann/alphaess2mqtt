@@ -1,0 +1,55 @@
+#pragma once
+#include "web_config.h"
+#include "day_energy.h"
+#include <array>
+#include <cmath>
+#include <cstdio>
+#include <string>
+#include <vector>
+
+namespace esphome::alphaess_gateway::telemetry {
+struct Message { std::string topic,payload; };
+inline std::string number(double value) {
+  if (!std::isfinite(value)) return "";
+  char text[48]; std::snprintf(text,sizeof(text),"%.3f",value==0 ? 0 : value);
+  std::string result=text;
+  while (result.back()=='0') result.pop_back();
+  if (result.back()=='.') result.pop_back();
+  return result;
+}
+inline bool timestamp(const std::string &text) {
+  if (text.size()!=19) return false;
+  for (unsigned i=0;i<19;++i) {
+    if (i==4 || i==7) { if (text[i]!='-') return false; }
+    else if (i==10) { if (text[i]!=' ') return false; }
+    else if (i==13 || i==16) { if (text[i]!=':') return false; }
+    else if (text[i]<'0' || text[i]>'9') return false;
+  }
+  return true;
+}
+// Every returned message is QoS 0, retain=false. Never emit null, NaN or a text substitute.
+inline std::vector<Message> messages(const web::Mqtt &config,
+    const std::array<double,COUNT> &alpha, uint32_t valid,
+    const std::array<double,COUNT> &acthor, bool acthor_valid,
+    const DayEnergy &energy, const std::string &stamp) {
+  std::vector<Message> result;
+  if (!config.enabled) return result;
+  if (!config.alpha_base.empty()) for (unsigned n=0;n<COUNT;++n) {
+    if (!(valid&bit(n))) continue;
+    const auto value=number(alpha[n]);
+    if (!value.empty()) result.push_back({config.alpha_base+"/"+NAMES[n],value});
+  }
+  if (!config.acthor_topic.empty() && acthor_valid && timestamp(stamp) &&
+      (acthor[1]==0 || acthor[1]==1) && std::isfinite(acthor[3]) && acthor[3]>=0 && acthor[3]<=11000) {
+    const bool boiler=acthor[1]==config.boiler_relay;
+    std::string body="{\"zeitstempel\":\""+stamp+"\",\"puffer_leistung\":"+number(boiler?0:acthor[3])+",\"boiler_leistung\":"+number(boiler?acthor[3]:0);
+    uint32_t date=0;
+    for (unsigned i:{0U,1U,2U,3U,5U,6U,8U,9U}) date=date*10+unsigned(stamp[i]-'0');
+    if (energy.complete && energy.day==date) body+=",\"puffer_energie_heute\":"+number(energy.puffer)+",\"boiler_energie_heute\":"+number(energy.boiler);
+    body+="}";
+    result.push_back({config.acthor_topic,body});
+  }
+  return result;
+}
+struct EnergyDisk { uint32_t magic=0x41453231,day=0; double boiler=0,puffer=0; };
+}  // namespace esphome::alphaess_gateway::telemetry

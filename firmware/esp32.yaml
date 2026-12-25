@@ -31,7 +31,7 @@ web_server:
   ota: false
 time:
   - platform: sntp
-    timezone: UTC
+    timezone: Europe/Berlin
 http_request:
   verify_ssl: true
   buffer_size_rx: 4096

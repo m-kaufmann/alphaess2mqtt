@@ -87,4 +87,5 @@ Die eigene AlphaESS2MQTT-Website, zwei persistente WLAN-Profile,
 Web-Konfiguration der Endpunkte und bestätigte Web-OTA-Bedienung sind jetzt
 im selben Entwurfs-PR ergänzt. Der erste Zwischenstand oben beschreibt die
 Grundlage. [Umfang, Bedienung und Prüfgrenzen](website-2026-12-25.md).
-MQTT, Tagesenergien und der interne Proxy bleiben Folgepakete.
+Das [anschließende Messwert-/MQTT-Paket](telemetry-mqtt-2026-12-25.md) ergänzt
+AlphaESS-Telemetrie und die Oxolon-Ausgabe. Der interne Proxy bleibt offen.

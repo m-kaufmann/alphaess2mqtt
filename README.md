@@ -21,8 +21,14 @@ Hardwarefreigabe und kein Firmwaredownload.
 - Der Request-Erzeuger unterstützt ausschließlich Holding-Register-Lesen FC03.
   Es gibt keine Geräte-Schreibbefehle und keinen steuernden MQTT-Eingang.
 - AC-THOR: Statuscode, Relais- und Lastzustand sowie Gesamtleistung und deren
-  Solar-/Netzanteil. AlphaESS: zunächst ausschließlich Rohregister 0x0022,
-  ohne behauptete physikalische Einheit oder Vorzeichenumrechnung.
+  Solar-/Netzanteil. AlphaESS: Netzleistung, SoC, Batterie-/Wechselrichter-
+  leistung, drei PV-Eingänge, PV-Meter, Gesamtenergiezähler und Statuscodes.
+  Vorzeichen: Netz positiv bei Bezug, Batterie positiv beim Entladen.
+- MQTT-Ausgabe für Oxolon: konfigurierbarer Broker mit TLS/Zertifikatsprüfung,
+  Zugangsdaten, AlphaESS-Topicbasis, AC-THOR-JSON-Topic und Statusbasis.
+  Standardmäßig deaktiviert. Kein MQTT-Abonnement und kein Steuerpfad.
+- AC-THOR-Tagesenergien mit lückenbewusster Left-Integration und begrenzten
+  NVS-Checkpoints. Unvollständige Tageswerte werden im bestehenden JSON ausgelassen.
 - Transaktions-/Geräte-ID, Funktionscode, Länge, Byteanzahl und Exceptions werden
   geprüft. Unvollständige Zyklen veröffentlichen unbekannt statt Null.
 - Eigene OTA-Projektkennung und HTTPS-Komponenten; eigener Testmanifest-Pfad,
@@ -55,7 +61,10 @@ API-Antworten noch im Browserspeicher abgelegt.
 
 Die Übersicht unterscheidet aktuell, veraltet, noch unbekannt und nicht
 eingerichtet. Letzte erfolgreiche Werte bleiben mit Alter sichtbar; ein
-Fehler wird nicht als gemessene Null dargestellt. AC-THOR-Solar-/Netzanteile
+Fehler wird nicht als gemessene Null dargestellt. Frische wird je Messwert
+geführt. Unter **PV-Meter und berechnete Summen** erst dessen Rolle wählen;
+vorher bleiben Hausverbrauch und Gesamt-PV unbekannt. Die Wechselrichter-
+leistung ist kein direkt gemessener Hausverbrauch. AC-THOR-Solar-/Netzanteile
 bezeichnen die Heizleistung, nicht PV-Erzeugung oder Haus-Netzbezug.
 
 **System / Firmware** prüft ausschließlich auf Anforderung. Installation
@@ -66,10 +75,24 @@ aus. HTTPS benötigt Standort-WLAN und synchronisierte Uhrzeit. Der reservierte
 Testkanal liefert bis zur späteren Releasevorbereitung noch kein Update.
 Captive Portal und nativer Web-Firmwareupload sind deaktiviert.
 
+MQTT wird unter **Einrichtung** aktiviert: Broker, Port, TLS und Statusbasis
+sowie mindestens einen Ausgabeweg setzen. Leere Ausgabe-Topics deaktivieren
+diesen Messweg. AlphaESS sendet Zahlen unter `Topicbasis/Messwertname`, QoS 0,
+ohne Retain. Das AC-THOR-JSON behält seine bestehenden Feldnamen und einen
+Europe/Berlin-Zeitstempel. Frische und Tagesvollständigkeit liegen auf
+`Statusbasis/quality`; `Statusbasis/availability` enthält retained online/offline
+mit Last Will. Es werden nur gültige numerische Werte publiziert. Eine leere
+MQTT-Passworteingabe erhält das Passwort nur bei identischem Broker/Port/TLS/
+Benutzer. Neue Verbindung: neues Passwort oder ausdrücklich entfernen.
+
+Vor produktiver Umstellung einen vorhandenen Herausgeber desselben Topics
+beenden. [Register, Topicvertrag und Energiegrenzen](docs/telemetry-mqtt-2026-12-25.md).
+
 ## Noch offen
 
-Weitere belegte AlphaESS-Register; MQTT und Tagesenergien; optionaler interner
-Modbus-Proxy; spätere Konfigurationsmigrationen und Releasepakete.
+AlphaESS-Tagesenergien, weitere Modellregister und Wallboxdaten; optionaler
+interner Modbus-Proxy; Übernahme bestehender HASS-Energiezähler; produktive
+Topic-/Unitzuordnung, reale Broker-/TLS-/NVS-/Dauerabnahme und Releasepakete.
 Der externe Proxy ist als konfigurierbarer Leseendpunkt verwendbar.
 
 Keine Zusage einer vollständigen HASS-Ablösung oder eines sicheren

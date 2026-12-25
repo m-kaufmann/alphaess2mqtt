@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.1.0-dev — weitere AlphaESS-Messwerte und MQTT
+
+Dokumentierte AlphaESS-Leistungen, SoC, Status und Gesamtenergiezähler mit
+Frische pro Messwert; bewusste PV-Meter-Rolle für Gesamtsummen. Konfigurierbare
+MQTT-Ausgabe für Oxolon mit TLS, numerischen Skalaren, AC-THOR-JSON und
+getrennter Datenqualität/Verfügbarkeit. Keine MQTT-Steuereingänge.
+Lückenbewusste AC-THOR-Tagesenergie und NVS-Checkpoints; unvollständige Werte
+werden ausgelassen. Schema 2 liest alte Einrichtung und erhält den v1-Datensatz.
+
 ## 0.1.0-dev — eigene Gateway-Website
 
 Eigene AlphaESS2MQTT-Oberfläche nach FritzGateway-Muster mit Messwertalter,

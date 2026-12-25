@@ -66,6 +66,7 @@ void Gateway::worker_entry_(void *argument) {
 void Gateway::worker_(unsigned index) {
   auto &endpoint = endpoints_[index];
   uint16_t transaction = 0;
+  unsigned cursor=0;
   for (;;) {
     uint32_t generation;
     if (xQueueReceive(endpoint.requests, &generation, portMAX_DELAY) != pdTRUE) continue;
@@ -73,20 +74,32 @@ void Gateway::worker_(unsigned index) {
     Snapshot snapshot;
     snapshot.generation = generation;
     const uint64_t deadline = modbus::monotonic_ms() + 3000U;
-    const std::array<uint16_t, 3> addresses{1002, 1057, 1082};
-    const std::array<uint16_t, 3> quantities{1, 2, 3};
-    const unsigned groups = index == 0 ? 1 : 3;
-    unsigned position = 0;
-    for (unsigned group = 0; group < groups; ++group) {
-      if (!wifi_ready_.load() || paused_.load() || restart_requested_.load() || generation != generation_.load()) break;
-      const uint16_t address = index == 0 ? 0x0022 : addresses[group];
-      const uint16_t quantity = index == 0 ? 1 : quantities[group];
-      const auto result = modbus::read_holding(endpoint.host.c_str(), endpoint.port,
-          {++transaction, endpoint.unit, address, quantity}, deadline);
-      snapshot.state = result.state;
-      snapshot.exception = result.exception;
-      if (result.state != modbus::TransportState::OK) break;
-      for (unsigned n = 0; n < quantity; ++n) snapshot.values[position++] = result.words[n];
+    if (index==0) {
+      for (unsigned n=0;n<telemetry::GROUPS.size();++n) {
+        if (!wifi_ready_.load() || paused_.load() || restart_requested_.load() || generation!=generation_.load() || modbus::monotonic_ms()>=deadline) break;
+        const auto group=telemetry::GROUPS[cursor];
+        cursor=(cursor+1)%telemetry::GROUPS.size();
+        snapshot.attempted|=telemetry::fields(group);
+        const auto result=modbus::read_holding(endpoint.host.c_str(),endpoint.port,
+            {++transaction,endpoint.unit,group.address,group.quantity},std::min(deadline,modbus::monotonic_ms()+1000U));
+        if (result.state==modbus::TransportState::OK) snapshot.valid|=telemetry::decode(group,result.words.data(),snapshot.values);
+        else { snapshot.state=result.state; snapshot.exception=result.exception; }
+      }
+      if (snapshot.valid==snapshot.attempted && snapshot.attempted) snapshot.state=modbus::TransportState::OK;
+    } else {
+      const std::array<uint16_t,3> addresses{1002,1057,1082}, quantities{1,2,3};
+      unsigned position=0;
+      for (unsigned group=0;group<3;++group) {
+        if (!wifi_ready_.load() || paused_.load() || restart_requested_.load() || generation!=generation_.load()) break;
+        const auto result=modbus::read_holding(endpoint.host.c_str(),endpoint.port,
+            {++transaction,endpoint.unit,addresses[group],quantities[group]},deadline);
+        snapshot.state=result.state; snapshot.exception=result.exception;
+        if (result.state!=modbus::TransportState::OK) break;
+        for (unsigned n=0;n<quantities[group];++n) snapshot.values[position++]=result.words[n];
+      }
+      snapshot.attempted=0x3f;
+      if (position==6 && snapshot.state==modbus::TransportState::OK && snapshot.values[3]<=11000 && snapshot.values[4]<=11000 && snapshot.values[5]<=11000)
+        snapshot.valid=0x3f;
     }
     snapshot.duration_ms = uint32_t(modbus::monotonic_ms() - (deadline - 3000U));
     if (wifi_ready_.load() && !paused_.load() && !restart_requested_.load() && generation == generation_.load())
@@ -97,6 +110,7 @@ void Gateway::worker_(unsigned index) {
 void Gateway::invalidate_(unsigned index, const char *reason) {
   xSemaphoreTake(web_mutex_, portMAX_DELAY);
   views_[index].connected = false;
+  views_[index].valid=0;
   views_[index].message = reason;
   xSemaphoreGive(web_mutex_);
   auto &endpoint = endpoints_[index];
@@ -105,37 +119,57 @@ void Gateway::invalidate_(unsigned index, const char *reason) {
   for (auto *value : endpoint.values) if (value) value->publish_state(NAN);
 }
 
+bool Gateway::field_fresh_(const DeviceView &v, unsigned field, uint32_t now) const {
+  return (v.valid&telemetry::bit(field)) && web_wifi_connected_ && !paused_.load() && !restart_requested_.load() &&
+      uint32_t(now-v.observed[field])<=uint32_t(config_.poll_seconds)*2000U+3000U;
+}
+
 void Gateway::publish_(unsigned index, const Snapshot &snapshot) {
-  xSemaphoreTake(web_mutex_, portMAX_DELAY);
-  auto &view = views_[index];
-  ++view.attempts;
-  view.duration_ms = snapshot.duration_ms;
-  view.exception = snapshot.exception;
-  if (snapshot.state == modbus::TransportState::OK) {
-    ++view.successes; view.last_ok_ms = millis();
-    view.values = snapshot.values; view.have_values = true; view.connected = true;
-    view.message = "Lesezyklus erfolgreich";
-  } else ++view.failures;
-  xSemaphoreGive(web_mutex_);
-  if (snapshot.state != modbus::TransportState::OK) {
-    const char *reason = "Transportfehler";
-    switch (snapshot.state) {
-      case modbus::TransportState::TIMEOUT: reason = "Zeitbudget ueberschritten"; break;
-      case modbus::TransportState::FRAME: reason = "Ungueltige Modbus-Antwort"; break;
-      case modbus::TransportState::CONNECT: reason = "Verbindung fehlgeschlagen"; break;
-      case modbus::TransportState::EXCEPTION: reason = "Modbus-Exception"; break;
-      case modbus::TransportState::DISABLED: reason = "Nicht eingerichtet"; break;
-      default: break;
+  xSemaphoreTake(web_mutex_,portMAX_DELAY);
+  auto &v=views_[index];
+  ++v.attempts; v.duration_ms=snapshot.duration_ms; v.exception=snapshot.exception;
+  v.valid&=~snapshot.attempted;
+  const uint32_t now=millis();
+  uint32_t accepted=snapshot.valid;
+  for (unsigned n=0;n<(index==0 ? telemetry::COUNT : 6U);++n) {
+    if (!(accepted&telemetry::bit(n))) continue;
+    if (index==0 && telemetry::counter(n) && (v.known&telemetry::bit(n)) && snapshot.values[n]<v.values[n]) {
+      accepted&=~telemetry::bit(n); continue;
     }
-    invalidate_(index, reason);
-    return;
+    v.values[n]=snapshot.values[n]; v.observed[n]=now; v.known|=telemetry::bit(n);
   }
-  auto &endpoint = endpoints_[index];
-  if (endpoint.connected) endpoint.connected->publish_state(true);
-  if (endpoint.diagnostic) endpoint.diagnostic->publish_state("Lesezyklus erfolgreich");
-  const unsigned count = index == 0 ? 1 : 6;
-  for (unsigned n = 0; n < count; ++n)
-    if (endpoint.values[n]) endpoint.values[n]->publish_state(snapshot.values[n]);
+  v.valid|=accepted;
+  if (index==0) {
+    uint32_t fresh=0;
+    for (unsigned n=0;n<telemetry::PV_DC;++n) if (field_fresh_(v,n,now)) fresh|=telemetry::bit(n);
+    v.valid&=~(telemetry::bit(telemetry::PV_DC)|telemetry::bit(telemetry::PV_TOTAL)|telemetry::bit(telemetry::HOUSE));
+    const uint32_t derived=telemetry::derive(v.values,fresh,config_.pv_meter_mode)&~fresh;
+    v.valid|=derived; v.known|=derived;
+    for (unsigned n=telemetry::PV_DC;n<telemetry::COUNT;++n) if (derived&telemetry::bit(n)) {
+      uint32_t age=0;
+      if (n==telemetry::PV_DC || n==telemetry::PV_TOTAL)
+        for (unsigned input:{telemetry::PV1,telemetry::PV2,telemetry::PV3}) age=std::max(age,uint32_t(now-v.observed[input]));
+      if (n==telemetry::HOUSE)
+        for (unsigned input:{telemetry::GRID,telemetry::INV_POWER}) age=std::max(age,uint32_t(now-v.observed[input]));
+      if (n!=telemetry::PV_DC && config_.pv_meter_mode>=2) age=std::max(age,uint32_t(now-v.observed[telemetry::PV_METER]));
+      v.observed[n]=now-age;
+    }
+  }
+  v.connected=accepted!=0;
+  if (accepted) { v.have_values=true; v.last_ok_ms=now; }
+  const bool all=accepted==snapshot.attempted && accepted;
+  if (all) ++v.successes; else ++v.failures;
+  v.message=all ? "Lesezyklus erfolgreich" : accepted ? "Teilweise gueltig; einzelne Register fehlen" : "Keine gueltigen Register im Lesezyklus";
+  const auto values=v.values;
+  uint32_t valid=0;
+  for (unsigned n=0;n<(index==0 ? telemetry::COUNT : 6U);++n)
+    if (field_fresh_(v,n,now)) valid|=telemetry::bit(n);
+  xSemaphoreGive(web_mutex_);
+  auto &endpoint=endpoints_[index];
+  if (endpoint.connected) endpoint.connected->publish_state(v.connected);
+  if (endpoint.diagnostic) endpoint.diagnostic->publish_state(all ? "Lesezyklus erfolgreich" : "Einzelne oder alle Register ungueltig");
+  for (unsigned n=0;n<(index==0 ? telemetry::COUNT : 6U);++n)
+    if (endpoint.values[n]) endpoint.values[n]->publish_state(valid&telemetry::bit(n) ? values[n] : NAN);
 }
 
 void Gateway::dump_config() {
