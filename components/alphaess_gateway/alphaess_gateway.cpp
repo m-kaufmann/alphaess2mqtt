@@ -16,6 +16,10 @@ void Gateway::setup() {
   init_web_();
   if (is_failed()) return;
   firmware_setup_();
+  if (proxy_config_.enabled) {
+    proxy_snapshots_=xQueueCreate(1,sizeof(proxy::Stats));
+    if (!proxy_snapshots_) { mark_failed(); return; }
+  }
   for (unsigned i = 0; i < endpoints_.size(); ++i) {
     auto &endpoint = endpoints_[i];
     if (endpoint.host == "0.0.0.0") { invalidate_(i, "Nicht eingerichtet"); continue; }
@@ -23,7 +27,7 @@ void Gateway::setup() {
     endpoint.snapshots = xQueueCreate(1, sizeof(Snapshot));
     workers_[i] = {this, i};
     if (!endpoint.requests || !endpoint.snapshots ||
-        xTaskCreate(worker_entry_, i == 0 ? "alpha_read" : "acthor_read", 6144,
+        xTaskCreate(worker_entry_, i == 0 ? "alpha_read" : "acthor_read", i==0 && proxy_config_.enabled ? 12288 : 6144,
                     &workers_[i], 1, &endpoint.task) != pdPASS) {
       if (endpoint.requests) { vQueueDelete(endpoint.requests); endpoint.requests = nullptr; }
       if (endpoint.snapshots) { vQueueDelete(endpoint.snapshots); endpoint.snapshots = nullptr; }
@@ -35,6 +39,10 @@ void Gateway::setup() {
 
 void Gateway::loop() {
   web_tick_();
+  proxy::Stats proxy_snapshot;
+  if (proxy_snapshots_ && xQueueReceive(proxy_snapshots_,&proxy_snapshot,0)==pdTRUE) {
+    xSemaphoreTake(web_mutex_,portMAX_DELAY); proxy_stats_=proxy_snapshot; xSemaphoreGive(web_mutex_);
+  }
   const bool ready = wifi::global_wifi_component != nullptr && wifi::global_wifi_component->is_connected();
   const bool previous = wifi_ready_.exchange(ready);
   if (previous != ready) {
@@ -64,6 +72,7 @@ void Gateway::worker_entry_(void *argument) {
 }
 
 void Gateway::worker_(unsigned index) {
+  if (index==0 && proxy_config_.enabled) { alpha_proxy_(); return; }
   auto &endpoint = endpoints_[index];
   uint16_t transaction = 0;
   unsigned cursor=0;

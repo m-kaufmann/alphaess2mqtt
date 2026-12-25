@@ -1,5 +1,8 @@
 # AlphaESS-Messwerte und MQTT für Oxolon
 
+Dieser Bericht beschreibt den Messwert-/MQTT-Meilenstein 2931401.
+Der [interne Proxy und Schema 3](internal-proxy-2026-12-25.md) folgen darauf.
+
 Folgeauftrag: weitere belegte AlphaESS-Messwerte und konfigurierbare MQTT-
 Ausgabe ergänzen. Ausschließlich FC03-Gerätelesen, kein Upload, kein
 produktiver Publish und keine Empfänger-/HASS-/Datenbankänderung.

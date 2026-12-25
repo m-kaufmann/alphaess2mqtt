@@ -21,6 +21,7 @@
 #include "esphome/components/http_request/update/http_request_update.h"
 #endif
 #include "modbus_tcp.h"
+#include "modbus_proxy.h"
 
 namespace esphome::alphaess_gateway {
 class Gateway : public PollingComponent, public AsyncWebHandler {
@@ -64,6 +65,11 @@ class Gateway : public PollingComponent, public AsyncWebHandler {
   struct Worker { Gateway *owner = nullptr; unsigned index = 0; };
   static void worker_entry_(void *argument);
   void worker_(unsigned index);
+  void alpha_proxy_();
+  QueueHandle_t proxy_snapshots_=nullptr;
+  proxy::Stats proxy_stats_;
+  web::Proxy proxy_config_;
+  std::atomic<uint32_t> proxy_station_ip_{0};
   void publish_(unsigned index, const Snapshot &snapshot);
   void invalidate_(unsigned index, const char *reason);
   std::array<Endpoint, 2> endpoints_{};

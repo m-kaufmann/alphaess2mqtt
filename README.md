@@ -27,6 +27,10 @@ Hardwarefreigabe und kein Firmwaredownload.
 - MQTT-Ausgabe für Oxolon: konfigurierbarer Broker mit TLS/Zertifikatsprüfung,
   Zugangsdaten, AlphaESS-Topicbasis, AC-THOR-JSON-Topic und Statusbasis.
   Standardmäßig deaktiviert. Kein MQTT-Abonnement und kein Steuerpfad.
+- Optionaler interner Modbus-Proxy für eine konfigurierte AC-THOR-IP, maximal
+  zwei Clients und ausschließlich FC03. Eigene AlphaESS-Abfragen und Proxy
+  teilen sich im internen Modus eine serielle, persistente Upstream-Verbindung.
+  Der externe HASS-/Proxy-Zugriffsweg bleibt wählbar.
 - AC-THOR-Tagesenergien mit lückenbewusster Left-Integration und begrenzten
   NVS-Checkpoints. Unvollständige Tageswerte werden im bestehenden JSON ausgelassen.
 - Transaktions-/Geräte-ID, Funktionscode, Länge, Byteanzahl und Exceptions werden
@@ -88,10 +92,30 @@ Benutzer. Neue Verbindung: neues Passwort oder ausdrücklich entfernen.
 Vor produktiver Umstellung einen vorhandenen Herausgeber desselben Topics
 beenden. [Register, Topicvertrag und Energiegrenzen](docs/telemetry-mqtt-2026-12-25.md).
 
+## Internen oder externen Modbus-Proxy wählen
+
+**Intern:** unter AlphaESS die direkte Geräte-IP, Port und Geräte-ID eintragen,
+unter „Modbus-Proxy für den AC-THOR“ aktivieren, Listen-Port und zugelassene
+AC-THOR-IP setzen. Speichern startet das Gateway neu. Der spätere AC-THOR-Zugang
+verwendet dann die WLAN-IP des ESP und diesen Listen-Port; die Geräte-ID bleibt
+die konfigurierte AlphaESS-ID. Der Proxy bindet ausschließlich an die aktuelle
+Standort-WLAN-Adresse, nicht an den Einrichtungs-AP. Die Website ändert keine
+AC-THOR-Einstellung.
+
+**Extern/HASS:** internen Proxy ausschalten und den AlphaESS-Endpunkt auf
+„Über externen Proxy“ mit dessen Adresse/Port setzen. Ein Proxywechsel ist
+bewusst; die Firmware verwendet keinen automatischen Direktzugriff als Ersatz.
+Beide Betriebsarten sind dauerhaft ohne Neubau konfigurierbar.
+
+Der interne Proxy leitet nur gültige FC03-Abfragen der konfigurierten Geräte-ID
+weiter. Schreib-/Mischfunktionen werden lokal abgewiesen. Fehler und Ausfälle
+liefern keine alten Messwerte als erfolgreiche Antwort. Kurze und persistente
+Clientverbindungen werden unterstützt. [Grenzen und Prüfbericht](docs/internal-proxy-2026-12-25.md).
+
 ## Noch offen
 
 AlphaESS-Tagesenergien, weitere Modellregister und Wallboxdaten; optionaler
-interner Modbus-Proxy; Übernahme bestehender HASS-Energiezähler; produktive
+reale Proxyabnahme; Übernahme bestehender HASS-Energiezähler; produktive
 Topic-/Unitzuordnung, reale Broker-/TLS-/NVS-/Dauerabnahme und Releasepakete.
 Der externe Proxy ist als konfigurierbarer Leseendpunkt verwendbar.
 

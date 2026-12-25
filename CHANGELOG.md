@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.1.0-dev — interner lesender Modbus-Proxy
+
+Wählbarer ESP-Proxy mit konfigurierbarem Port und AC-THOR-IP, zwei begrenzten
+Clientplätzen, FC03-Whitelist und gemeinsamer persistenter AlphaESS-Verbindung
+für Telemetrie und AC-THOR. Eigene Upstream-TIDs, strenge Antwortzuordnung,
+Fristen, Überlast-/Schleifen-/Schreibschutz und WLAN-/OTA-Generationen.
+Externer HASS-Proxy bleibt unterstützt. Konfiguration Schema 3 mit v2/v1-
+Rückfallquelle, Proxy-Diagnose und Host-Simulatorprüfungen. Kein Geräteupload.
+
 ## 0.1.0-dev — weitere AlphaESS-Messwerte und MQTT
 
 Dokumentierte AlphaESS-Leistungen, SoC, Status und Gesamtenergiezähler mit

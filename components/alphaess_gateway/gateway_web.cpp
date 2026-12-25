@@ -31,7 +31,7 @@ void Gateway::init_web_() {
   }
   nvs_handle_t handle;
   if (nvs_open("alphaess2mqtt", NVS_READONLY, &handle) == ESP_OK) {
-    for (const char *key:{"config_v2","config_v1"}) {
+    for (const char *key:{"config_v3","config_v2","config_v1"}) {
       size_t size=0;
       if (nvs_get_blob(handle,key,nullptr,&size)!=ESP_OK) continue;
       if (!size || size>web::HttpRequestBody::MAX_BYTES) { boot_message_="Gespeicherte Einrichtung ungueltig; vorheriger Stand oder Grundprofil aktiv"; continue; }
@@ -46,6 +46,7 @@ void Gateway::init_web_() {
     set_endpoint(i, config_.endpoints[i].host, config_.endpoints[i].port, config_.endpoints[i].unit);
   set_update_interval(uint32_t(config_.poll_seconds) * 1000U);
   mqtt_config_=config_.mqtt;
+  proxy_config_=config_.proxy;
   auto *wifi = wifi::global_wifi_component;
   auto ap = wifi->get_ap();
   ap.set_ssid("AlphaESS2MQTT-" + get_mac_address().substr(6));
@@ -84,6 +85,9 @@ void Gateway::web_tick_() {
   web_ssid_ = web_wifi_connected_ ? std::string(wifi->get_sta().get_ssid().c_str()) : "";
   char address[network::IP_ADDRESS_BUFFER_SIZE];
   web_ip_ = web_wifi_connected_ ? wifi->get_ip_addresses()[0].str_to(address) : "";
+  in_addr station_address{};
+  if (web_wifi_connected_) ::inet_pton(AF_INET,web_ip_.c_str(),&station_address);
+  proxy_station_ip_=station_address.s_addr;
   web_rssi_ = web_wifi_connected_ ? wifi->wifi_rssi() : 0;
   if (web_wifi_connected_ && !config_.wifi_configured && config_.wifi[0].ssid.empty()) {
     config_.wifi[0].ssid = wifi->get_sta().get_ssid().c_str();
@@ -96,8 +100,9 @@ void Gateway::web_tick_() {
 
 std::string Gateway::config_json_(const web::Config &c, bool secrets) {
   return web::build_json([&](JsonObject r) {
-    r["schema"] = 2; r["revision"] = c.revision; r["name"] = c.name;
+    r["schema"] = 3; r["revision"] = c.revision; r["name"] = c.name;
     r["poll_seconds"] = c.poll_seconds; r["pv_meter_mode"]=c.pv_meter_mode; r["wifi_configured"] = c.wifi_configured;
+    auto p=r["proxy"].to<JsonObject>(); p["enabled"]=c.proxy.enabled; p["port"]=c.proxy.port; p["client_ip"]=c.proxy.client_ip;
     auto m=r["mqtt"].to<JsonObject>();
     m["enabled"]=c.mqtt.enabled; m["host"]=c.mqtt.host; m["port"]=c.mqtt.port; m["tls"]=c.mqtt.tls;
     m["username"]=c.mqtt.username; m["password_set"]=!c.mqtt.password.empty(); m["interval"]=c.mqtt.interval;
@@ -123,11 +128,17 @@ bool Gateway::decode_config_(const std::string &body, const web::Config &old,
                             web::Config &out, std::string &error) {
   out = old;
   const bool parsed = json::parse_json(body, [&](JsonObject r) {
-    if (!keys(r, std::array{"schema", "revision", "name", "poll_seconds", "wifi_configured", "wifi", "alphaess", "acthor", "mqtt", "pv_meter_mode"}) ||
-        !r["schema"].is<unsigned>() || (r["schema"].as<unsigned>() != 1 && r["schema"].as<unsigned>() != 2) ||
+    if (!keys(r, std::array{"schema", "revision", "name", "poll_seconds", "wifi_configured", "wifi", "alphaess", "acthor", "mqtt", "pv_meter_mode", "proxy"}) ||
+        !r["schema"].is<unsigned>() || (r["schema"].as<unsigned>() < 1 || r["schema"].as<unsigned>() > 3) ||
         !r["revision"].is<uint32_t>() || !r["name"].is<const char *>() ||
         !r["poll_seconds"].is<uint16_t>() || !r["wifi_configured"].is<bool>() ||
         !r["wifi"].is<JsonArray>() || r["wifi"].size() != 2) return false;
+    if (!r["proxy"].isNull()) {
+      if (!r["proxy"].is<JsonObject>()) return false;
+      JsonObject p=r["proxy"];
+      if (!keys(p,std::array{"enabled","port","client_ip"}) || !p["enabled"].is<bool>() || !p["port"].is<uint16_t>() || !p["client_ip"].is<const char *>()) return false;
+      out.proxy.enabled=p["enabled"]; out.proxy.port=p["port"]; out.proxy.client_ip=p["client_ip"].as<std::string>();
+    }
     if (!r["pv_meter_mode"].isNull()) {
       if (!r["pv_meter_mode"].is<uint8_t>()) return false;
       out.pv_meter_mode=r["pv_meter_mode"].as<uint8_t>();
@@ -184,7 +195,7 @@ bool Gateway::save_config_(const web::Config &config) {
   if (body.empty() || body.size() > web::HttpRequestBody::MAX_BYTES) return false;
   nvs_handle_t handle;
   if (nvs_open("alphaess2mqtt", NVS_READWRITE, &handle) != ESP_OK) return false;
-  const bool saved = nvs_set_blob(handle, "config_v2", body.data(), body.size()) == ESP_OK && nvs_commit(handle) == ESP_OK;
+  const bool saved = nvs_set_blob(handle, "config_v3", body.data(), body.size()) == ESP_OK && nvs_commit(handle) == ESP_OK;
   nvs_close(handle);
   return saved;
 }
@@ -201,7 +212,17 @@ std::string Gateway::status_json_() {
     r["ip"] = web_ip_; r["rssi"] = web_rssi_; r["ap_ssid"] = web_ap_ssid_;
     r["heap_free"] = esp_get_free_heap_size(); r["heap_minimum"] = esp_get_minimum_free_heap_size();
     auto features = r["features"].to<JsonObject>();
-    features["mqtt"] = true; features["internal_proxy"] = false;
+    features["mqtt"] = true; features["internal_proxy"] = true;
+    auto proxy=r["proxy"].to<JsonObject>();
+    const bool running=config_.proxy.enabled && web_wifi_connected_ && !paused_.load() && !restart_requested_.load() && proxy_stats_.listening;
+    proxy["enabled"]=config_.proxy.enabled; proxy["listening"]=running;
+    proxy["ip"]=web_ip_; proxy["port"]=config_.proxy.port; proxy["client_ip"]=config_.proxy.client_ip;
+    proxy["clients"]=running ? proxy_stats_.clients : 0;
+    proxy["accepted"]=proxy_stats_.accepted; proxy["rejected"]=proxy_stats_.rejected;
+    proxy["requests"]=proxy_stats_.requests; proxy["forwarded"]=proxy_stats_.forwarded;
+    proxy["blocked"]=proxy_stats_.blocked; proxy["errors"]=proxy_stats_.errors; proxy["timeouts"]=proxy_stats_.timeouts;
+    proxy["upstream_connections"]=proxy_stats_.upstream_connections; proxy["duration_ms"]=proxy_stats_.last_duration_ms;
+    proxy["message"]=!config_.proxy.enabled ? "Deaktiviert; direkter oder externer Zugriff" : running ? "Bereit; FC03, maximal zwei AC-THOR-Verbindungen" : "Proxy nicht bereit; WLAN, Upstream und Diagnose pruefen";
     auto mqtt=r["mqtt"].to<JsonObject>();
     mqtt["enabled"]=config_.mqtt.enabled; mqtt["connected"]=mqtt_connected_.load(); mqtt["connections"]=mqtt_connections_.load();
     mqtt["errors"]=mqtt_errors_.load(); mqtt["queued"]=mqtt_queued_; mqtt["dropped"]=mqtt_dropped_;
@@ -324,6 +345,8 @@ void Gateway::handleRequest(AsyncWebServerRequest *request) {
   web::Config next;
   std::string error;
   if (!decode_config_(body, config_, next, error)) { xSemaphoreGive(web_mutex_); fail(400, error); return; }
+  error=web::validate_proxy(next,web_ip_);
+  if (!error.empty()) { xSemaphoreGive(web_mutex_); fail(400,error); return; }
   if (next.revision != config_.revision || config_.revision == UINT32_MAX || restart_requested_.load() ||
       firmware_action_ || firmware_state_.checking || firmware_state_.installing) {
     xSemaphoreGive(web_mutex_); fail(409, "Einrichtung geaendert oder Vorgang aktiv; neu laden"); return;

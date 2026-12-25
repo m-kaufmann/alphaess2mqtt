@@ -17,12 +17,13 @@ class Preview:
     def __init__(self):
         self.lock = threading.RLock()
         self.scenario = "ready"
-        self.config = {"schema": 2, "revision": 1, "name": "AlphaESS2MQTT Vorschau", "poll_seconds": 5,
+        self.config = {"schema": 3, "revision": 1, "name": "AlphaESS2MQTT Vorschau", "poll_seconds": 5,
                        "wifi_configured": True, "wifi": [{"ssid": "Labor-WLAN", "password_set": True, "open": False},
                                                          {"ssid": "", "password_set": False, "open": False}],
                        "alphaess": {"host": "192.0.2.10", "port": 502, "unit_id": 85, "via_proxy": True},
                        "acthor": {"host": "192.0.2.20", "port": 502, "unit_id": 1, "via_proxy": False}}
         self.config["pv_meter_mode"] = 0
+        self.config["proxy"] = dict(enabled=False, port=502, client_ip="")
         self.config["mqtt"] = dict(enabled=False, host="", port=8883, tls=True, username="", password_set=False,
                                    interval=30, boiler_relay=0, alpha_base="", acthor_topic="", status_base="")
         self.mqtt_password = ""
@@ -61,7 +62,11 @@ class Preview:
                 "boot_message": "", "poll_seconds": self.config["poll_seconds"],
                 "wifi_connected": self.scenario != "offline", "wifi_ssid": "Labor-WLAN", "ip": "192.0.2.30",
                 "rssi": -54, "ap_ssid": "AlphaESS2MQTT-PREVIEW", "heap_free": 145600, "heap_minimum": 131800,
-                "features": {"mqtt": True, "internal_proxy": False}, "devices": devices,
+                "features": {"mqtt": True, "internal_proxy": True}, "devices": devices,
+                "proxy": {"enabled": self.config["proxy"]["enabled"], "listening": self.config["proxy"]["enabled"] and self.scenario != "offline",
+                          "ip": "192.0.2.30", "port": self.config["proxy"]["port"], "client_ip": self.config["proxy"]["client_ip"],
+                          "clients": 1 if self.config["proxy"]["enabled"] else 0, "forwarded": 42, "blocked": 3, "errors": 0, "timeouts": 0,
+                          "upstream_connections": 1, "message": "Simulation: bereit; nur FC03" if self.config["proxy"]["enabled"] else "Deaktiviert; direkter oder externer Zugriff"},
                 "mqtt": {"enabled": self.config["mqtt"]["enabled"], "connected": self.config["mqtt"]["enabled"],
                          "message": "Simulation: verbunden" if self.config["mqtt"]["enabled"] else "Deaktiviert", "queued": 0, "dropped": 0},
                 "acthor_energy": {"day": 20261225, "complete": False, "boiler": .2, "puffer": 1.4, "save_failed": False}}
@@ -88,7 +93,7 @@ class Preview:
         if body.get("revision") != self.config["revision"]:
             return 409, {"error": "Einrichtungsstand geändert; neu laden"}
         try:
-            if body["schema"] != 2 or not 5 <= body["poll_seconds"] <= 300 or not body["name"].strip():
+            if body["schema"] != 3 or not 5 <= body["poll_seconds"] <= 300 or not body["name"].strip():
                 raise ValueError()
             for key in ("alphaess", "acthor"):
                 endpoint = body[key]

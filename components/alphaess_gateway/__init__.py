@@ -49,7 +49,9 @@ CONFIG_SCHEMA = cv.All(
         cv.Optional("alphaess", default={}): endpoint_schema(85, ALPHA_FIELDS),
         cv.Optional("acthor", default={}): endpoint_schema(1, ACTHOR_FIELDS),
     }).extend(cv.polling_component_schema("5s")),
-    socket.consume_sockets(3, "alphaess_gateway"),
+    socket.consume_sockets(5, "alphaess_gateway"),
+    socket.consume_sockets(1, "alphaess_proxy", socket.SocketType.TCP_LISTEN),
+    socket.consume_sockets(1, "alphaess_time", socket.SocketType.UDP),
 )
 
 

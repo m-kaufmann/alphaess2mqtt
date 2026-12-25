@@ -7,6 +7,7 @@
 namespace esphome::alphaess_gateway::web {
 struct Network { std::string ssid, password; };
 struct Endpoint { std::string host = "0.0.0.0"; uint16_t port = 502; uint8_t unit = 1; bool via_proxy = false; };
+struct Proxy { bool enabled=false; uint16_t port=502; std::string client_ip; };
 struct Mqtt {
   bool enabled=false, tls=true;
   uint16_t port=8883, interval=30;
@@ -20,6 +21,7 @@ struct Config {
   bool wifi_configured = false;
   uint8_t pv_meter_mode=0;
   Mqtt mqtt;
+  Proxy proxy;
   std::array<Network, 2> wifi{};
   std::array<Endpoint, 2> endpoints{};
   Config() { endpoints[0].unit = 85; }
@@ -44,6 +46,21 @@ inline bool clean_text(const std::string &value, size_t limit) {
   if (value.size() > limit || value.find('\0') != std::string::npos) return false;
   for (unsigned char c : value) if (c < 32 || c == 127) return false;
   return true;
+}
+inline bool unicast_ipv4(const std::string &value) {
+  if (!ipv4(value)) return false;
+  unsigned first=0;
+  for (const char c:value) { if (c=='.') break; first=first*10+unsigned(c-'0'); }
+  return first>0 && first<224 && first!=127 && value!="255.255.255.255";
+}
+inline std::string validate_proxy(const Config &c,const std::string &station_ip="") {
+  const auto &p=c.proxy;
+  if (!p.port || p.port==80 || p.port==3232 || (!p.client_ip.empty() && !unicast_ipv4(p.client_ip))) return "Proxy-Port oder AC-THOR-IP ungueltig";
+  if (!p.enabled) return "";
+  if (!unicast_ipv4(c.endpoints[0].host) || !unicast_ipv4(p.client_ip) || c.endpoints[0].via_proxy) return "Interner Proxy benoetigt direkten AlphaESS-Upstream und zugelassene AC-THOR-IP";
+  if (c.endpoints[1].host==c.endpoints[0].host) return "AC-THOR-Leseziel darf nicht AlphaESS-Upstream sein";
+  if (c.endpoints[0].host==p.client_ip || c.endpoints[0].host=="192.168.4.1" || c.endpoints[0].host==station_ip || p.client_ip==station_ip || p.client_ip=="192.168.4.1") return "Proxy-Selbstverbindung oder Schleife unzulaessig";
+  return "";
 }
 inline bool topic(const std::string &value, bool optional=true) {
   if (value.empty()) return optional;
@@ -88,6 +105,8 @@ inline bool network_update(const Network &previous, const std::string &ssid,
   return true;
 }
 inline std::string validate(const Config &config) {
+  const auto proxy_error=validate_proxy(config);
+  if (!proxy_error.empty()) return proxy_error;
   const auto mqtt_error=validate_mqtt(config.mqtt);
   if (!mqtt_error.empty()) return mqtt_error;
   if (config.pv_meter_mode>3) return "PV-Meter-Rolle ungueltig";
