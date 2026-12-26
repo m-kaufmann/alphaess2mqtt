@@ -59,3 +59,35 @@ assert(!validMqtt({...mqtt,routes:routes.map((r,i)=>i===1?{...r,enabled:true,top
 assert(!validMqtt({...mqtt,routes:routes.map((r,i)=>i===0?{...r,topic:mqtt.status_base+'/quality'}:r)}));
 assert(!validMqtt({...mqtt,routes:routes.map(r=>({...r,enabled:false}))}));
 assert(validMqtt({...mqtt,enabled:false,routes:routes.map(r=>({...r,enabled:false}))}));
+
+const reading=sandbox.module.exports.routeReading;
+const live={mqtt:{enabled:false},devices:[{id:'alphaess',values:{grid_power:0,battery_soc:20.4,grid_import_energy:1234.56},quality:{grid_power:{valid:true,age_seconds:2},battery_soc:{valid:true,age_seconds:2},grid_import_energy:{valid:true,age_seconds:3}}},{id:'acthor',values:{power:1240,relay_state:0,load_state:7},quality:{power:{valid:true,age_seconds:2},relay_state:{valid:true,age_seconds:3},load_state:{valid:true,age_seconds:2}}}],acthor_energy:{day:20261226,complete:false,boiler:.2,puffer:1.4}};
+assert.equal(reading('alphaess.grid_power',live,true,0).text,'0 W');
+assert(reading('alphaess.grid_power',live,true,0).valid); // No MQTT connection needed.
+assert.equal(reading('alphaess.battery_soc',live,true,0).text,'20,4 %');
+assert.equal(reading('alphaess.grid_import_energy',live,true,0).text,'1.234,56 kWh');
+assert.equal(reading('alphaess.house_power',live,true,0).text,'—');
+assert(!reading('alphaess.house_power',live,true,0).valid);
+assert.equal(reading('acthor.boiler_power',live,true,0).text,'1.240 W');
+assert.equal(reading('acthor.puffer_power',live,true,0).text,'0 W');
+assert.equal(reading('acthor.boiler_power',live,true,1).text,'0 W');
+assert.equal(reading('acthor.puffer_power',live,true,1).text,'1.240 W');
+assert.match(reading('acthor.boiler_power',live,true,0).note,/vor 3 s/);
+assert(!reading('acthor.boiler_energy_today',live,true,0).valid);
+assert.equal(reading('acthor.boiler_energy_today',live,true,0).text,'0,2 kWh');
+assert.match(reading('acthor.boiler_energy_today',live,true,0).note,/unvollständig/);
+assert(!reading('acthor.oxolon_json',live,true,0).text.includes('kWh'));
+live.acthor_energy.complete=true;
+assert(reading('acthor.boiler_energy_today',live,true,0).valid);
+assert.match(reading('acthor.oxolon_json',live,true,0).text,/0,2 kWh/);
+assert(!reading('alphaess.grid_power',live,false,0).valid);
+assert.equal(reading('alphaess.grid_power',live,false,0).text,'0 W');
+assert.match(reading('alphaess.grid_power',live,false,0).note,/nicht erreichbar/);
+live.devices[1].quality.relay_state.valid=false;
+assert(!reading('acthor.boiler_power',live,true,0).valid);
+assert(reading('acthor.load_state',live,true,0).valid);
+live.devices[0].values.grid_power=-22;live.devices[0].quality.grid_power.valid=false;
+assert.equal(reading('alphaess.grid_power',live,true,0).text,'-22 W');
+assert.match(reading('alphaess.grid_power',live,true,0).note,/Nicht aktuell/);
+assert.equal(reading('acthor.boiler_energy_today',null,true,0).text,'—');
+console.log('MQTT settings readings: zero/unknown/stale, units, per-field freshness, offline retention and derived energy states passed');

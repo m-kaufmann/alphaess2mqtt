@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.1.3-dev — letzte Messwerte in der MQTT-Einrichtung
+
+Jede MQTT-Zeile zeigt den letzten Messwert mit Einheit und Gültigkeit.
+Aktualisierung erhält Auswahl, Topics und Eingabefokus. Boiler-/Pufferwerte
+folgen der gespeicherten Relaiszuordnung; unvollständige Tagesenergien sind
+als beobachtete Anteile kenntlich. Funktioniert bei deaktiviertem MQTT.
+
 ## 0.1.2-dev — WLAN-Suche, MQTT-Zieltopics und Website
 
 Asynchrone WLAN-Netzsuche mit SSID-Auswahl für beide Profile. Pro Messwert

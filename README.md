@@ -1,7 +1,7 @@
 # AlphaESS2MQTT
 
 Eigenständiges ESP32-WLAN-Gateway für ausschließlich lesenden Zugriff auf
-AlphaESS und AC-THOR. Entwicklungsversion **0.1.2-dev**, noch keine
+AlphaESS und AC-THOR. Entwicklungsversion **0.1.3-dev**, noch keine
 Hardwarefreigabe und kein Firmwaredownload.
 
 ## Implementierter Entwicklungsstand
@@ -185,3 +185,7 @@ hat Aktivierung und vollständiges Zieltopic. Der globale MQTT-Schalter bleibt
 standardmäßig aus. Alte Topicbasen werden bei Schema-5-Übernahme auf dieselben
 Zieltopics abgebildet; vorherige NVS-Datensätze bleiben als Rückweg erhalten.
 [Umfang und Prüfung](docs/wifi-routing-ui-2026-12-26.md).
+
+Die MQTT-Messwertliste zeigt die zuletzt empfangenen Werte mit Einheit,
+Datenalter und Gültigkeit unabhängig von der MQTT-Freigabe. Unvollständige
+Tagesenergien sind als beobachtete Anteile gekennzeichnet.
