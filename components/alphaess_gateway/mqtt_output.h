@@ -39,15 +39,17 @@ inline std::vector<Message> messages(const web::Mqtt &config,
     const auto value=number(alpha[n]);
     if (!value.empty()) result.push_back({config.alpha_base+"/"+NAMES[n],value});
   }
+  uint32_t date=0;
+  if(timestamp(stamp)) for(unsigned i:{0U,1U,2U,3U,5U,6U,8U,9U}) date=date*10+unsigned(stamp[i]-'0');
+  const bool observed_day=date && energy.day==date && std::isfinite(energy.boiler) && std::isfinite(energy.puffer) &&
+      energy.boiler>=0 && energy.puffer>=0 && energy.boiler<=1000 && energy.puffer<=1000;
   const auto json_route=web::effective_route(config,web::ROUTE_COUNT-1);
-  if (json_route.enabled && acthor_valid && timestamp(stamp) &&
+  if (json_route.enabled && acthor_valid && observed_day &&
       (acthor[1]==0 || acthor[1]==1) && std::isfinite(acthor[3]) && acthor[3]>=0 && acthor[3]<=11000) {
     const bool boiler=acthor[1]==config.boiler_relay;
-    std::string body="{\"zeitstempel\":\""+stamp+"\",\"puffer_leistung\":"+number(boiler?0:acthor[3])+",\"boiler_leistung\":"+number(boiler?acthor[3]:0);
-    uint32_t date=0;
-    for (unsigned i:{0U,1U,2U,3U,5U,6U,8U,9U}) date=date*10+unsigned(stamp[i]-'0');
-    if (energy.complete && energy.day==date) body+=",\"puffer_energie_heute\":"+number(energy.puffer)+",\"boiler_energie_heute\":"+number(energy.boiler);
-    body+="}";
+    // Same five-field contract as the HASS publisher. Partial-day quality stays on /quality.
+    std::string body="{\"zeitstempel\":\""+stamp+"\",\"puffer_leistung\":"+number(boiler?0:acthor[3])+",\"boiler_leistung\":"+number(boiler?acthor[3]:0)+
+        ",\"puffer_energie_heute\":"+number(energy.puffer)+",\"boiler_energie_heute\":"+number(energy.boiler)+"}";
     result.push_back({json_route.topic,body});
   }
   if(config.routes_configured) for(unsigned n=0;n<web::ROUTE_COUNT-1;++n) {

@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.1.5 — AC-THOR-JSON wie HASS
+
+Oxolon-JSON enthält Zeitstempel, Boiler-/Pufferleistung in W und beide
+beobachteten Tagesenergien in kWh auch bei unvollständig beobachtetem Tag.
+Relaiszuordnung, Left-Integration und Tageswechsel bleiben erhalten.
+Vollständigkeit steht separat in Status und Diagnose. Keine Null-Ersatzwerte
+bei ungültigen Daten; kein automatischer Import von HASS-Zählerständen.
+
 ## 0.1.4 — getrennte MQTT-Vorbelegungen und Speicherhinweise
 
 Getrennte Topicbasen für AlphaESS und AC-THOR belegen vollständige Zieltopics

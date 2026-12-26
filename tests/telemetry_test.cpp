@@ -49,11 +49,11 @@ int main() {
   std::array<double,COUNT> heater{}; heater[1]=0; heater[3]=3600;
   auto output=messages(mqtt,values,bit(GRID)|bit(SOC),heater,true,energy,"2026-12-26 12:00:00");
   assert(output.size()==3 && output[0].payload=="-1000");
-  assert(output.back().payload.find("\"boiler_leistung\":3600")!=std::string::npos && output.back().payload.find("energie_heute")==std::string::npos);
+  assert(output.back().payload.find("\"boiler_leistung\":3600")!=std::string::npos && output.back().payload.find("\"boiler_energie_heute\":1")!=std::string::npos);
   energy.complete=true;
   output=messages(mqtt,values,0,heater,true,energy,"2026-12-26 12:00:00");
   assert(output.size()==1 && output[0].payload.find("\"puffer_energie_heute\":2")!=std::string::npos);
-  output=messages(mqtt,values,0,heater,true,energy,"2026-12-27 00:00:00"); assert(output[0].payload.find("energie_heute")==std::string::npos);
+  output=messages(mqtt,values,0,heater,true,energy,"2026-12-27 00:00:00"); assert(output.empty());
   output=messages(mqtt,values,0,heater,false,energy,"2026-12-26 12:00:00"); assert(output.empty());
   values[GRID]=std::numeric_limits<double>::quiet_NaN();
   output=messages(mqtt,values,bit(GRID),heater,true,energy,"bad timestamp"); assert(output.empty());
@@ -80,5 +80,22 @@ int main() {
   output=messages(mqtt,values,bit(GRID),heater,true,energy,"2026-12-26 12:00:00",bit(3));
   assert(output.size()==2 && output[0].topic=="oxolon/L/30/alphaess/grid_power" && output[1].topic=="custom/unit28/power");
   mqtt.acthor_base="oxolon/#"; assert(!web::validate_mqtt(mqtt).empty());
+  // Exact HASS example: partial current day still carries all five numeric fields.
+  web::Mqtt contract; contract.enabled=true; contract.routes_configured=true;
+  contract.routes[web::ROUTE_COUNT-1]={true,"test/oxolon_json"};
+  DayEnergy observed; observed.restore(20261226,.009,0);
+  heater[1]=0; heater[3]=0;
+  auto json=messages(contract,values,0,heater,true,observed,"2026-12-26 17:26:30");
+  assert(json.size()==1 && json[0].payload=="{\"zeitstempel\":\"2026-12-26 17:26:30\",\"puffer_leistung\":0,\"boiler_leistung\":0,\"puffer_energie_heute\":0,\"boiler_energie_heute\":0.009}");
+  heater[3]=3600;
+  json=messages(contract,values,0,heater,true,observed,"2026-12-26 17:26:30");
+  assert(json[0].payload.find("\"boiler_leistung\":3600")!=std::string::npos);
+  heater[1]=1;
+  json=messages(contract,values,0,heater,true,observed,"2026-12-26 17:26:30");
+  assert(json[0].payload.find("\"puffer_leistung\":3600")!=std::string::npos);
+  observed.puffer=std::numeric_limits<double>::quiet_NaN();
+  assert(messages(contract,values,0,heater,true,observed,"2026-12-26 17:26:30").empty());
+  observed.puffer=0; observed.day=20261225;
+  assert(messages(contract,values,0,heater,true,observed,"2026-12-26 17:26:30").empty());
   std::cout << "AlphaESS decoding, per-field validity, PV role, day boundaries/gaps/restart and Oxolon MQTT messages passed\n";
 }

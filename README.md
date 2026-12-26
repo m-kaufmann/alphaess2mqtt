@@ -1,8 +1,8 @@
 # AlphaESS2MQTT
 
 Eigenständiges ESP32-WLAN-Gateway für ausschließlich lesenden Zugriff auf
-AlphaESS und AC-THOR. Firmware **0.1.4**, Stable-Kanal für das Profil `esp32-4mb-v1`.
-[Topic-Vorbelegungen und Releaseumfang](docs/topic-defaults-0.1.4.md).
+AlphaESS und AC-THOR. Firmware **0.1.5**, Stable-Kanal für das Profil `esp32-4mb-v1`.
+[AC-THOR-JSON und Releaseumfang](docs/acthor-json-0.1.5.md).
 
 ## Implementierter Entwicklungsstand
 
@@ -33,7 +33,7 @@ AlphaESS und AC-THOR. Firmware **0.1.4**, Stable-Kanal für das Profil `esp32-4m
   teilen sich im internen Modus eine serielle, persistente Upstream-Verbindung.
   Der externe HASS-/Proxy-Zugriffsweg bleibt wählbar.
 - AC-THOR-Tagesenergien mit lückenbewusster Left-Integration und begrenzten
-  NVS-Checkpoints. Unvollständige Tageswerte werden im bestehenden JSON ausgelassen.
+  NVS-Checkpoints. Beobachtete Tagesanteile stehen im fünfteiligen Oxolon-JSON; ihre Qualität bleibt erkennbar.
 - Transaktions-/Geräte-ID, Funktionscode, Länge, Byteanzahl und Exceptions werden
   geprüft. Unvollständige Zyklen veröffentlichen unbekannt statt Null.
 - Eigene OTA-Projektkennung und HTTPS-Komponenten; eigener Stable-Manifest-Pfad,
@@ -85,14 +85,14 @@ bezeichnen die Heizleistung, nicht PV-Erzeugung oder Haus-Netzbezug.
 erfordert die Bestätigung der konkret angebotenen Version. Projekt, Profil,
 HTTPS-Quelle und Alter des Angebots werden serverseitig geprüft. Unsichere
 Netzwerkergebnisse lösen keinen automatischen zweiten Installationsauftrag
-aus. HTTPS benötigt Standort-WLAN und synchronisierte Uhrzeit. Der reservierte
-Testkanal liefert bis zur späteren Releasevorbereitung noch kein Update.
+aus. HTTPS benötigt Standort-WLAN und synchronisierte Uhrzeit. Der Stable-Kanal und der Kompatibilitätspfad für ältere Entwicklungsfirmware
+liefern dieselbe veröffentlichte Stable-Version.
 Captive Portal und nativer Web-Firmwareupload sind deaktiviert.
 
 MQTT wird unter **Einrichtung** aktiviert: Broker, Port, TLS und Statusbasis
 sowie mindestens einen Ausgabeweg setzen. Leere Ausgabe-Topics deaktivieren
-diesen Messweg. AlphaESS sendet Zahlen unter `Topicbasis/Messwertname`, QoS 0,
-ohne Retain. Das AC-THOR-JSON behält seine bestehenden Feldnamen und einen
+diesen Messweg. Die beiden Gerätebasen belegen vollständige, individuell editierbare Topics
+vor. Zahlen und JSON werden mit QoS 0 ohne Retain ausgegeben. Das AC-THOR-JSON behält seine bestehenden Feldnamen und einen
 Europe/Berlin-Zeitstempel. Frische und Tagesvollständigkeit liegen auf
 `Statusbasis/quality`; `Statusbasis/availability` enthält retained online/offline
 mit Last Will. Es werden nur gültige numerische Werte publiziert. Eine leere
@@ -192,3 +192,6 @@ Tagesenergien sind als beobachtete Anteile gekennzeichnet.
 
 Die [getrennten Topic-Vorbelegungen](docs/topic-defaults-0.1.4.md) erlauben
 verschiedene Oxolon-Units und weiterhin individuelle Zieltopics pro Messwert.
+
+Das [AC-THOR-JSON ab 0.1.5](docs/acthor-json-0.1.5.md) entspricht dem
+fünfteiligen HASS-Vertrag einschließlich beobachteter Tagesenergien.
