@@ -1,18 +1,29 @@
-"""Embed the gateway page and touch icon in the firmware."""
+"""Embed the one canonical local website; --check verifies generated source."""
 from pathlib import Path
-root = Path(__file__).resolve().parents[1] / 'components/fritzbox_aha'
-page = (root / 'gateway.html').read_text()
-assert ')F2M"' not in page
-(root / 'gateway_page.h').write_text('#pragma once\nnamespace esphome::fritzbox_aha {\nstatic const char GATEWAY_PAGE[] = R"F2M(\n' + page + '\n)F2M";\n}\n')
+import sys
 
-icons = []
-for filename, symbol in [('apple-touch-icon.png', 'GATEWAY_TOUCH_ICON'), ('favicon.ico', 'GATEWAY_FAVICON')]:
-    icon = (root / filename).read_bytes()
-    lines = ['  ' + ', '.join(f'0x{byte:02x}' for byte in icon[i:i+16]) + ','
-             for i in range(0, len(icon), 16)]
-    icons.append(f'static const uint8_t {symbol}[] = {{\n' + '\n'.join(lines) + '\n};\n')
+root = Path(__file__).resolve().parents[1]
+folder = root / "components/alphaess_gateway"
+html = (folder / "gateway.html").read_text()
+assert ')ALPHAESS_PAGE"' not in html
+header = '#pragma once\nnamespace esphome::alphaess_gateway {\nstatic const char GATEWAY_PAGE[] = R"ALPHAESS_PAGE(' + html + ')ALPHAESS_PAGE";\n}\n'
+target = folder / "gateway_page.h"
+if "--check" in sys.argv:
+    if not target.exists() or target.read_text() != header:
+        raise SystemExit("Embedded page differs; run python3 tools/generate_page.py")
+else:
+    target.write_text(header)
 
-(root / 'gateway_icon.h').write_text(
-    '#pragma once\n#include <cstdint>\nnamespace esphome::fritzbox_aha {\n'
-    + ''.join(icons) + '}\n'
-)
+icons = '#pragma once\nnamespace esphome::alphaess_gateway {\n'
+for name, symbol in [('favicon.svg', 'GATEWAY_FAVICON'), ('apple-touch-icon.png', 'GATEWAY_TOUCH_ICON')]:
+    data = (folder / 'icons' / name).read_bytes()
+    icons += 'static const unsigned char ' + symbol + '[] = {\n'
+    icons += '\n'.join(','.join(str(v) for v in data[i:i+24]) + ',' for i in range(0,len(data),24))
+    icons += '\n};\n'
+icons += '}\n'
+icon_target = folder / 'gateway_icons.h'
+if '--check' in sys.argv:
+    if not icon_target.exists() or icon_target.read_text() != icons:
+        raise SystemExit('Embedded icons differ; run python3 tools/generate_page.py')
+else:
+    icon_target.write_text(icons)

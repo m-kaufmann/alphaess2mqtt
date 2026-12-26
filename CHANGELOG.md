@@ -1,91 +1,98 @@
 # Änderungen
 
-## 0.1.21 – Stable (08.12.2026)
+## 0.1.6 — freigegebenes Blau-/Silberlayout
 
-- Eigener MQTT-Worker hält Netzwerkoperationen aus dem Hauptloop; begrenzter fairer Messwertpuffer und Revisions-/Generationsschutz.
-- HTTP-/HTTPS-Zeitbudgets greifen schon beim Versand der Anfrageheader; sichere Timer-/Socket-Bereinigung und keine automatische Wiederholung unklarer Stellversuche.
-- WLAN-Energiesparen deaktiviert; konservative Wiederherstellung nur bei anhaltendem Kommunikationsausfall, mit Schutz für OTA, Einrichtung und aktive Aufträge.
-- Begrenztes Betriebslogging statt Entwicklungsaufzeichnung: keine periodischen Dumps, kein Entwicklungs-Ereignisring, keine Paket-Traces und kein Mac-Beobachter. Status-/Fehlerzähler bleiben im RAM.
-- Konfiguration, Gerätezuordnungen und MQTT-Topics bleiben kompatibel.
-- Das originale **Espressif ESP32-DevKitC-32E V4 (4 MB)** erzielte im geprüften Aufbau gute Erreichbarkeit und Stabilität: rund 22 Stunden durchgehender Betrieb ohne Neustart, WLAN-/IP-Abbruch oder MQTT-Wiederverbindung.
-- Factory-/OTA-Datei mit exakt zugeordneten Quellen, Lizenzen und Prüfsummen. [Versionshinweise und Prüfbericht](docs/release-0.1.21.md).
+Neue Palette, silbergraue Erfolgsstatuszeile mit grünem Häkchen und neutraler
+Vorschauhinweis. Eingebettetes SVG-Favicon und 180-px-Touchicon. Diagnose zeigt
+Gateway-/Geräte-/Proxyadressen und bestätigte Verbindungen mit grünen Häkchen;
+bei Abrufausfall werden diese sofort zurückgenommen. Alle Einstellungen,
+Messwertberechnungen und Proxy-/MQTT-Abläufe bleiben unverändert.
 
-## 0.1.21-dev – Dauerbetrieb ohne Entwicklungsaufzeichnung (07.12.2026)
+## 0.1.5 — AC-THOR-JSON wie HASS
 
-- Stabilitätsverbesserungen aus 0.1.20 bleiben erhalten: eigener MQTT-Worker, fairer Messwertpuffer, HTTP-/HTTPS-Zeitbudgets, sichere Bereinigung und begrenzte WLAN-Wiederherstellung.
-- Normales Betriebslogging auf INFO: Zustandswechsel, Warnungen und Fehler; keine periodischen Diagnosezeilen und keine erfolgreichen HTTP-Transaktionen im Log.
-- Entwicklungs-Ereignisring, separater Diagnose-Endpunkt, Paket-Traces und Mac-Beobachter entfernt. Keine Logdateien und keine regelmäßigen Log-Schreibvorgänge im Flash.
-- Bestehende Status-/Fehlerzähler und je ein letzter HTTP-Vorgang/Fehler bleiben begrenzt im RAM erhalten. Konfigurationsschema und MQTT-Topics bleiben kompatibel.
-- Lokaler Entwicklungsbuild; noch keine Veröffentlichung oder Geräteinstallation. [Umfang und Prüfung](docs/operating-firmware-2026-12-07.md).
+Oxolon-JSON enthält Zeitstempel, Boiler-/Pufferleistung in W und beide
+beobachteten Tagesenergien in kWh auch bei unvollständig beobachtetem Tag.
+Relaiszuordnung, Left-Integration und Tageswechsel bleiben erhalten.
+Vollständigkeit steht separat in Status und Diagnose. Keine Null-Ersatzwerte
+bei ungültigen Daten; kein automatischer Import von HASS-Zählerständen.
 
-## 0.1.20-dev – Stabilität und Logging (02.12.2026)
+## 0.1.4 — getrennte MQTT-Vorbelegungen und Speicherhinweise
 
-- Eigene MQTT-Owner-Task; Hauptloop und SDK-Callbacks warten nicht mehr auf MQTT-Netzwerkoperationen.
-- Fairer begrenzter Messwertpuffer, neue wartende Werte je Topic und Schutz durch Clientgeneration.
-- HTTP-Abbruch bereits vor Anfrageheadern, gemeinsames Budget im HTTPS-Backend und sichere Clientbereinigung.
-- WLAN-Energiesparen NONE; begrenzte Wiederverbindung nach mehrfachem Transportausfall ohne Kommunikationsfortschritt.
-- Numerische Zustands-/Speicher-/Taskdiagnose und begrenzter Ereignisring; serielle Diagnose alle fünf Sekunden.
-- Mac-Beobachter für LAN und UART mit unabhängigen Timeouts und maximal 100 MiB rotierenden Logs.
-- Nur Entwicklungsprüfung am separaten Testgerät, kein Stable-Angebot. [Diagnosebeschreibung](docs/development-logging.md).
+Getrennte Topicbasen für AlphaESS und AC-THOR belegen vollständige Zieltopics
+vor. Jedes Ziel bleibt frei editierbar; Basisänderungen erhalten individuelle
+Topics. Pro Messwert kann die Vorbelegung wieder übernommen werden. Schema 6
+speichert beide Basen und erhält ältere NVS-Datensätze.
 
-## 0.1.19 – Stable (29.11.2026)
+Bei ungespeicherten Änderungen steht der konkrete Sperrgrund bei der
+Speichern-Schaltfläche. Ungültige Status-Topicbasen mit abschließendem Slash,
+fehlende Messwerttopics, Broker und weitere Formularfehler werden erläutert.
+Keine automatische Änderung oder Speicherung von Eingaben.
 
-- Vollständige Gateway-JSON-Ausgabe und validierte Speicherung großer Konfigurationen.
-- Wiederverbindung ohne alte Transport-Wartezeit, mit Erhalt von Anmeldesperren.
-- Zeitgesteuerter Abbruch langsamer HTTP-Anfragen und bestätigte MQTT-Abonnements mit Wiederholung bei Fehlern.
-- WLAN-Scan im Einrichtungs-AP und geschlossener OTA-HTTP-Fehlerpfad.
-- Analyse, lokale Prüfungen und offene Hardwareabnahme stehen in [Stabilitätsprüfung](docs/stability-review-2026-11-29.md).
+## 0.1.3 — Stable-OTA-Angebot
 
-## 0.1.18 – Stable (20.11.2026)
+Veröffentlichung der WLAN-/MQTT-/Messwertanzeige für esp32-4mb-v1.
+Neue Firmware nutzt direkt den Stable-Pfad. Bisherige Entwicklungsfirmware
+erreicht dieselbe Stable-Datei über einen kompatiblen Testmanifest-Verweis.
+Installation ausschließlich nach eigener Bestätigung auf dem Gateway.
 
-- Gültige Stellaufträge für mehrere Geräte werden begrenzt gepuffert und im HTTP-Worker seriell abgearbeitet.
-- Ein neuer wartender Sollwert desselben Geräts ersetzt dessen vorherigen wartenden Sollwert am bisherigen FIFO-Platz. Neutralwerte lassen wartende Aufträge bestehen.
-- Drei Minuten maximale Wartezeit ab Empfang und Diagnosezähler pro Gerät. Einzelheiten und lokale Prüffälle stehen in [MQTT Sollwertgruppen](docs/mqtt-command-buffer.md).
+## 0.1.3-dev — letzte Messwerte in der MQTT-Einrichtung
 
-## 0.1.17 – Stable (16.11.2026)
+Jede MQTT-Zeile zeigt den letzten Messwert mit Einheit und Gültigkeit.
+Aktualisierung erhält Auswahl, Topics und Eingabefokus. Boiler-/Pufferwerte
+folgen der gespeicherten Relaiszuordnung; unvollständige Tagesenergien sind
+als beobachtete Anteile kenntlich. Funktioniert bei deaktiviertem MQTT.
 
-- Unterstützung für FRITZ!Smart Energy 200 über die FRITZ!Box. Steckdosen und Thermostate lassen sich gemeinsam in einem Gateway zuordnen.
-- Steckdosenkachel mit eingerichtetem Anzeigenamen und großem Ein/Aus-Schalter, der den gemeldeten Schaltzustand anzeigt. Netzspannung und Energiezähler erscheinen mit einer Nachkommastelle.
-- Eigene MQTT-Topics für Schaltbefehl, Schaltzustand, Momentanleistung, Energiezähler, Netzspannung und Temperatur.
+## 0.1.2-dev — WLAN-Suche, MQTT-Zieltopics und Website
 
-## 0.1.16 – Stable (15.11.2026)
+Asynchrone WLAN-Netzsuche mit SSID-Auswahl für beide Profile. Pro Messwert
+konfigurierbare MQTT-Aktivierung und vollständiges Zieltopic, Schema 5 mit
+Migration der bisherigen Topicbasen und erhaltenem Rückweg. Der globale
+MQTT-Schalter bleibt maßgeblich. Offene Messwertbereiche und Tastaturfokus
+bleiben beim Aktualisieren erhalten. Text-/Zahlen-/Auswahlfelder sind auch
+in Safari einheitlich 44 Pixel hoch.
 
-- „Topics vorbelegen“ ist im aufgeklappten Bereich „Datenpunkte und Topics“ sichtbar. Bereits geöffnete Bereiche bleiben beim Hinzufügen und Entfernen anderer Geräte offen.
-- Während eines Stellauftrags ändert nur der zugehörige „Übernehmen“-Button seine Farbe. Weitere Stellaufträge sind bis zum Abschluss gesperrt.
-- Der gespeicherte MQTT-Topic-Präfix steht beim späteren Konfigurieren weiterer Thermostate wieder zur Verfügung. Die vorgeschlagenen Topics lassen sich pro Thermostat bearbeiten.
+## 0.1.1-dev — lesender AC-THOR-HTTP-Zugriff
 
-## 0.1.14 – Stable (15.11.2026)
+Wählbares HTTP GET /data.jsn für AC-THOR 9s mit festem Leseweg, begrenzten
+Antworten und absolutem Zeitbudget. Geprüfte JSON-Typen und Teilgültigkeit,
+Relais-/Ausgangstextformate, Protokollanzeige und Schema 4 mit altem Rückweg.
+AlphaESS bleibt unabhängig am externen HASS-Proxy; kein automatischer
+Proxywechsel und kein standardmäßig aktiviertes MQTT.
 
-- WLAN-Einrichtung und Standortwechsel nutzen dieselbe Gateway-Oberfläche. Beide WLAN-Profile werden vor dem Neustart dauerhaft gespeichert.
-- WLAN-Suche im Einrichtungs-AP und im laufenden Betrieb. Netzname, Signalstärke und Schutzstatus stehen in der Auswahlliste. Die SSID kann weiterhin von Hand eingegeben werden.
-- Der MQTT-Topic-Präfix lässt sich dauerhaft einstellen und für neue Topic-Vorschläge verwenden.
-- Gespeicherte Passwörter zeigen einen Platzhalter. Buttons sind gruppenweise ausgerichtet und der Speicherbutton wird bei Änderungen aktiv.
-- Diagnose und Firmware-Übersicht zeigen Bezeichnungen und Werte zweispaltig. Statussymbole kennzeichnen Verbindung, Prüfung, Warnung und Fehler.
-- Heizkörper-Icon für den iOS-Home-Bildschirm und den Browser-Tab. Das Favicon war im Test in Chrome sichtbar. Safari zeigte im Tab weiterhin sein Ersatzsymbol.
-- Stabiles OTA-Angebot für `esp32-4mb-v1` mit Factory- und OTA-Datei, exakt zugeordneten Build-Quellen, Lizenztexten und SHA-256-Prüfsummen.
+## 0.1.0-dev — interner lesender Modbus-Proxy
 
-## 0.1.4-dev – erweiterte Netzwerkdiagnose
+Wählbarer ESP-Proxy mit konfigurierbarem Port und AC-THOR-IP, zwei begrenzten
+Clientplätzen, FC03-Whitelist und gemeinsamer persistenter AlphaESS-Verbindung
+für Telemetrie und AC-THOR. Eigene Upstream-TIDs, strenge Antwortzuordnung,
+Fristen, Überlast-/Schleifen-/Schreibschutz und WLAN-/OTA-Generationen.
+Externer HASS-Proxy bleibt unterstützt. Konfiguration Schema 3 mit v2/v1-
+Rückfallquelle, Proxy-Diagnose und Host-Simulatorprüfungen. Kein Geräteupload.
 
-- Native WLAN-/IP-/AP-Ereigniszähler, Resetgrund und Hauptloop-Pausen in der Status-API.
-- HTTP-Fehler um unmittelbares errno, Transportdetails und AP-Kontext ergänzt.
-- Ereignis-Callbacks verwenden ausschließlich atomare Zähler.
-- Intel-macOS-Runner für die CommonCrypto-Hosttests statt des kapazitätsbeschränkten ARM-Pools.
-- Diagnoseentwicklung; Ursache wiederholter Nichterreichbarkeit weiterhin in Untersuchung. Kein neues Firmware-Release.
+## 0.1.0-dev — weitere AlphaESS-Messwerte und MQTT
 
-## 0.1.1-dev – HTTP-Diagnose am Testgerät
+Dokumentierte AlphaESS-Leistungen, SoC, Status und Gesamtenergiezähler mit
+Frische pro Messwert; bewusste PV-Meter-Rolle für Gesamtsummen. Konfigurierbare
+MQTT-Ausgabe für Oxolon mit TLS, numerischen Skalaren, AC-THOR-JSON und
+getrennter Datenqualität/Verfügbarkeit. Keine MQTT-Steuereingänge.
+Lückenbewusste AC-THOR-Tagesenergie und NVS-Checkpoints; unvollständige Werte
+werden ausgelassen. Schema 2 liest alte Einrichtung und erhält den v1-Datensatz.
 
-- AHA-Abfragen erst bei bestehender WLAN-/IP-Verbindung; unmittelbarer Anstoß nach Verbindung statt unnötiger Start-Fehlerwartezeit.
-- Netzwerkwartezeit acht Sekunden, zusätzlich vor jeder HTTP-Phase auf das verbleibende 20-Sekunden-Budget begrenzt.
-- Geheimnisfreier HTTP-Statuscache mit letzter Transaktion und letztem Fehler; getrennte Fehlercodes für Netzwerk-/Lesephase.
-- Bestehende Grenzen für Sollwerte, Gültigkeitsdauer und einmaligen Schreibversuch unverändert.
-- Nur als Entwicklungsbuild am separaten Testgerät; bestehendes Prerelease-Paket 0.1.0 unverändert.
+## 0.1.0-dev — eigene Gateway-Website
 
-## 0.1.0-dev – noch nicht freigegeben
+Eigene AlphaESS2MQTT-Oberfläche nach FritzGateway-Muster mit Messwertalter,
+gespeicherter Einrichtung, zwei WLAN-Profilen, konfigurierbaren direkten oder
+externen Proxy-Endpunkten, Diagnose und bestätigtem HTTPS-Pull-OTA-Ablauf.
+Begrenzte JSON-Anfragen, Origin-/Tokenprüfung und Konfigurationsrevisionen.
+Lokale simulierte Websitevorschau, JavaScript- und Konfigurationsregressionen.
+Keine Änderung am bestehenden FRITZ2MQTT und kein Geräteupload.
 
-- Eigenständiger Gateway-Kern mit neutralen Werkseinstellungen und frei wählbaren MQTT-Topics.
-- Konfigurierbarer NVS-Namensraum für den Erhalt bestehender Installationen.
-- Bisheriger AHA-, MQTT-, WLAN- und HTTP-Body-Code mit Hosttests übernommen.
-- Quellbuildprofil für ESP32-WROOM-32, zwei Status-LEDs und Gehäusedokumentation.
-- System/Firmware-Tab: explizite Updateprüfung, Bestätigung und Fortschritt mit Neustartkontrolle.
-- HTTPS-Quelle und Hardwareprofil fest gebunden; alte Versionen, veraltete Metadaten und ungültige Prüfsummen gesperrt.
-- Noch kein stabiler Firmwaredownload; Hosting und echte OTA-Abnahme stehen aus.
+## 0.1.0-dev — Entwicklungsbeginn
+
+Eigener WLAN-Firmware-Einstieg, streng lesender Modbus-TCP-Kern und zwei
+getrennte Adapter für konfigurierbare direkte oder externe Proxy-Endpunkte.
+Begrenzte Antwortgrößen, absolute Zeitbudgets, geprüfte FC03-Antwortzuordnung
+und simulierte Fehlerfälle. Eigene OTA-Projektgrundlage; noch keine
+Hardwareinstallation, MQTT-Veröffentlichung oder Releasefreigabe.
+
+Die ältere Git-Historie stammt aus FRITZ2MQTT und bezeichnet keine
+AlphaESS2MQTT-Releases.
