@@ -1,0 +1,35 @@
+:root{background:#EDF0F4;color:#244A59}
+.tabs{border-color:#BDC8D5}
+.tabs button[aria-selected=true]{color:#234F85;background:#E4ECF6;border-color:#3973B9}
+button{background:#F2F4F7;border-color:#A7B5C5}
+button:hover:not(:disabled){background:#E4ECF6}
+button.primary{background:#234F85;border-color:#234F85}
+button.primary:hover:not(:disabled){background:#193D69}
+button.primary:disabled{background:#E4ECF6;border-color:#BDC8D5}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline-color:#3973B9}
+input,select{border-color:#BDC8D5}
+input[type=checkbox]{accent-color:#234F85}
+.panel,.device{border-top-color:#3973B9;box-shadow:0 1px 3px #193D6910}
+.row,.group+.group,th,td{border-bottom-color:#D7DFE8}
+a{color:#234F85}
+.status{background:#E4E9EF;border-left-color:#A7B5C5}
+.status.ok{background:#E4E9EF;border-left-color:#A7B5C5}
+.status.ok:before{content:'✓';color:#17613B;font-weight:750;margin-right:9px}
+.preview{background:transparent;border:0;padding:0;margin:12px 0 0;font-size:13px;color:#607A84}
+.brand{display:flex;align-items:center;gap:12px}
+.brand img{width:46px;height:46px;flex-shrink:0}
+.connection-state{display:inline-flex;align-items:center;gap:9px;font-weight:650}
+.connection-state .symbol{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;flex:0 0 22px;border-radius:50%;font-size:18px;line-height:1}
+.connection-state.ok{color:#17613B}
+.connection-state.ok .symbol{background:#DDF2E5}
+.connection-state.neutral .symbol{background:#EDF0F4;color:#607A84}
+.connection-state.warning{color:#8B5B0D}
+.connection-state.warning .symbol{background:#FFF2D8}
+.connection-state.error{color:#B64040}
+.connection-state.error .symbol{background:#FCEBEC}
+.connection-detail{color:#607A84;font-weight:400}
+.badge.ok:before{content:'✓ ';font-weight:750}
+.palette{display:flex;gap:15px;flex-wrap:wrap;font-size:13px;margin:12px 0;color:#607A84}
+.palette span{display:inline-flex;align-items:center;gap:6px}
+.palette i{display:inline-block;width:14px;height:14px;border:1px solid #BDC8D5;border-radius:4px}
+@media(max-width:540px){.connection-state{display:inline-grid;grid-template-columns:22px 1fr;gap:3px 9px}.connection-detail{grid-column:2}}
