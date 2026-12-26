@@ -1,8 +1,8 @@
 # AlphaESS2MQTT
 
 Eigenständiges ESP32-WLAN-Gateway für ausschließlich lesenden Zugriff auf
-AlphaESS und AC-THOR. Firmware **0.1.3**, Stable-Kanal für das Profil `esp32-4mb-v1`.
-[OTA und Releaseumfang](docs/stable-0.1.3.md).
+AlphaESS und AC-THOR. Firmware **0.1.4**, Stable-Kanal für das Profil `esp32-4mb-v1`.
+[Topic-Vorbelegungen und Releaseumfang](docs/topic-defaults-0.1.4.md).
 
 ## Implementierter Entwicklungsstand
 
@@ -26,7 +26,7 @@ AlphaESS und AC-THOR. Firmware **0.1.3**, Stable-Kanal für das Profil `esp32-4m
   leistung, drei PV-Eingänge, PV-Meter, Gesamtenergiezähler und Statuscodes.
   Vorzeichen: Netz positiv bei Bezug, Batterie positiv beim Entladen.
 - MQTT-Ausgabe für Oxolon: konfigurierbarer Broker mit TLS/Zertifikatsprüfung,
-  Zugangsdaten, Auswahl und individuelle Zieltopics für jeden Messwert sowie Statusbasis.
+  Zugangsdaten, getrennte AlphaESS-/AC-THOR-Vorbelegungen und individuelle vollständige Zieltopics für jeden Messwert sowie Gateway-Statusbasis.
   Standardmäßig deaktiviert. Kein MQTT-Abonnement und kein Steuerpfad.
 - Optionaler interner Modbus-Proxy für eine konfigurierte AC-THOR-IP, maximal
   zwei Clients und ausschließlich FC03. Eigene AlphaESS-Abfragen und Proxy
@@ -189,3 +189,6 @@ Zieltopics abgebildet; vorherige NVS-Datensätze bleiben als Rückweg erhalten.
 Die MQTT-Messwertliste zeigt die zuletzt empfangenen Werte mit Einheit,
 Datenalter und Gültigkeit unabhängig von der MQTT-Freigabe. Unvollständige
 Tagesenergien sind als beobachtete Anteile gekennzeichnet.
+
+Die [getrennten Topic-Vorbelegungen](docs/topic-defaults-0.1.4.md) erlauben
+verschiedene Oxolon-Units und weiterhin individuelle Zieltopics pro Messwert.

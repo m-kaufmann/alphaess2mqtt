@@ -71,5 +71,14 @@ int main() {
   mqtt.routes[COUNT+3].topic="test/grid"; assert(!web::validate_mqtt(mqtt).empty());
   mqtt.routes[COUNT+3].topic=mqtt.status_base+"/availability"; assert(!web::validate_mqtt(mqtt).empty());
   mqtt.enabled=false; assert(messages(mqtt,values,bit(GRID),heater,true,energy,"2026-12-26 12:00:00",63).empty());
+  assert(web::normalize_base("oxolon/L/28/acthor///")=="oxolon/L/28/acthor");
+  mqtt.enabled=true; mqtt.acthor_base="oxolon/L/28/acthor";
+  mqtt.routes[GRID]={true,"oxolon/L/30/alphaess/grid_power"};
+  mqtt.routes[COUNT+3]={true,"custom/unit28/power"};
+  mqtt.routes[COUNT+8]={false,""};
+  assert(web::validate_mqtt(mqtt).empty());
+  output=messages(mqtt,values,bit(GRID),heater,true,energy,"2026-12-26 12:00:00",bit(3));
+  assert(output.size()==2 && output[0].topic=="oxolon/L/30/alphaess/grid_power" && output[1].topic=="custom/unit28/power");
+  mqtt.acthor_base="oxolon/#"; assert(!web::validate_mqtt(mqtt).empty());
   std::cout << "AlphaESS decoding, per-field validity, PV role, day boundaries/gaps/restart and Oxolon MQTT messages passed\n";
 }

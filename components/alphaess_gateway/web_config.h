@@ -21,7 +21,7 @@ struct Mqtt {
   bool enabled=false, tls=true;
   uint16_t port=8883, interval=30;
   uint8_t boiler_relay=0;
-  std::string host, username, password, alpha_base, acthor_topic, status_base;
+  std::string host, username, password, alpha_base, acthor_base, acthor_topic, status_base;
 };
 struct Config {
   uint32_t revision = 0;
@@ -78,6 +78,10 @@ inline bool topic(const std::string &value, bool optional=true) {
   for (unsigned char c:value) if (c<=32 || c=='+' || c=='#') return false;
   return true;
 }
+inline std::string normalize_base(std::string value) {
+  while(!value.empty() && value.back()=='/') value.pop_back();
+  return value;
+}
 inline Route effective_route(const Mqtt &m,unsigned n) {
   if(m.routes_configured) return m.routes[n];
   if(n<telemetry::COUNT && !m.alpha_base.empty()) return {true,m.alpha_base+"/"+telemetry::NAMES[n]};
@@ -98,7 +102,7 @@ inline std::string validate_mqtt(const Mqtt &m) {
   if (!clean_text(m.host,253) || !clean_text(m.username,128) || !clean_text(m.password,128) || !m.port || m.interval<30 || m.interval>300 || m.boiler_relay>1)
     return "MQTT-Verbindung oder Intervall ungueltig";
   for (unsigned char c:m.host) if (!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='.'||c=='-'||c=='_')) return "MQTT-Host ungueltig";
-  if (!topic(m.alpha_base) || !topic(m.acthor_topic) || !topic(m.status_base)) return "MQTT-Topic ungueltig";
+  if (!topic(m.alpha_base) || !topic(m.acthor_base) || !topic(m.acthor_topic) || !topic(m.status_base)) return "MQTT-Topic ungueltig";
   bool any=false;
   for(unsigned n=0;n<ROUTE_COUNT;++n) {
     const auto r=effective_route(m,n);

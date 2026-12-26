@@ -101,3 +101,16 @@ assert.match(configError({...saveConfig,mqtt:{...saveConfig.mqtt,routes:routes.m
 assert.match(configError({...saveConfig,mqtt:{...saveConfig.mqtt,host:''}}), /Broker-Adresse/);
 assert.match(configError({...saveConfig,mqtt:{...saveConfig.mqtt,status_base:'oxolon/#'}}), /Status-Topicbasis.*Platzhalter/);
 console.log('Save validation reports trailing-slash status basis, missing topics and broker without discarding edits');
+
+const {normalizeBase,defaultTopic,updatedTopic}=sandbox.module.exports;
+assert.equal(normalizeBase('oxolon/L/30/alphaess///'),'oxolon/L/30/alphaess');
+assert.equal(defaultTopic('oxolon/L/30/alphaess/','alphaess.grid_power'),'oxolon/L/30/alphaess/grid_power');
+assert.equal(defaultTopic('oxolon/L/28/acthor','acthor.power'),'oxolon/L/28/acthor/power');
+assert.equal(updatedTopic('','', 'oxolon/L/30/alphaess','alphaess.grid_power'),'oxolon/L/30/alphaess/grid_power');
+assert.equal(updatedTopic('oxolon/old/grid_power','oxolon/old','oxolon/new','alphaess.grid_power'),'oxolon/new/grid_power');
+assert.equal(updatedTopic('custom/unit/reading','oxolon/old','oxolon/new','alphaess.grid_power'),'custom/unit/reading');
+assert.equal(updatedTopic('Netzregister_roh','','oxolon/new','alphaess.grid_register_raw'),'Netzregister_roh');
+assert.equal(defaultTopic('','acthor.power'),'');
+assert(validMqtt({...mqtt,acthor_base:'oxolon/L/28/acthor'}));
+assert(!validMqtt({...mqtt,acthor_base:'oxolon/#'}));
+console.log('Separate AlphaESS/AC-THOR defaults, trailing base slash, following defaults and preserved custom full topics passed');

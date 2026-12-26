@@ -31,7 +31,7 @@ void Gateway::init_web_() {
   }
   nvs_handle_t handle;
   if (nvs_open("alphaess2mqtt", NVS_READONLY, &handle) == ESP_OK) {
-    for (const char *key:{"config_v5","config_v4","config_v3","config_v2","config_v1"}) {
+    for (const char *key:{"config_v6","config_v5","config_v4","config_v3","config_v2","config_v1"}) {
       size_t size=0;
       if (nvs_get_blob(handle,key,nullptr,&size)!=ESP_OK) continue;
       if (!size || size>web::HttpRequestBody::MAX_BYTES) { boot_message_="Gespeicherte Einrichtung ungueltig; vorheriger Stand oder Grundprofil aktiv"; continue; }
@@ -103,13 +103,13 @@ void Gateway::web_tick_() {
 
 std::string Gateway::config_json_(const web::Config &c, bool secrets) {
   return web::build_json([&](JsonObject r) {
-    r["schema"] = 5; r["acthor_http"] = c.acthor_http; r["revision"] = c.revision; r["name"] = c.name;
+    r["schema"] = 6; r["acthor_http"] = c.acthor_http; r["revision"] = c.revision; r["name"] = c.name;
     r["poll_seconds"] = c.poll_seconds; r["pv_meter_mode"]=c.pv_meter_mode; r["wifi_configured"] = c.wifi_configured;
     auto p=r["proxy"].to<JsonObject>(); p["enabled"]=c.proxy.enabled; p["port"]=c.proxy.port; p["client_ip"]=c.proxy.client_ip;
     auto m=r["mqtt"].to<JsonObject>();
     m["enabled"]=c.mqtt.enabled; m["host"]=c.mqtt.host; m["port"]=c.mqtt.port; m["tls"]=c.mqtt.tls;
     m["username"]=c.mqtt.username; m["password_set"]=!c.mqtt.password.empty(); m["interval"]=c.mqtt.interval;
-    m["alpha_base"]=c.mqtt.alpha_base; m["acthor_topic"]=c.mqtt.acthor_topic; m["status_base"]=c.mqtt.status_base;
+    m["alpha_base"]=c.mqtt.alpha_base; m["acthor_base"]=c.mqtt.acthor_base; m["acthor_topic"]=c.mqtt.acthor_topic; m["status_base"]=c.mqtt.status_base;
     m["boiler_relay"]=c.mqtt.boiler_relay;
     auto routes=m["routes"].to<JsonArray>();
     for(unsigned n=0;n<web::ROUTE_COUNT;++n) {
@@ -137,7 +137,7 @@ bool Gateway::decode_config_(const std::string &body, const web::Config &old,
   out = old;
   const bool parsed = json::parse_json(body, [&](JsonObject r) {
     if (!keys(r, std::array{"schema", "revision", "name", "poll_seconds", "wifi_configured", "wifi", "alphaess", "acthor", "mqtt", "pv_meter_mode", "proxy", "acthor_http"}) ||
-        !r["schema"].is<unsigned>() || (r["schema"].as<unsigned>() < 1 || r["schema"].as<unsigned>() > 5) ||
+        !r["schema"].is<unsigned>() || (r["schema"].as<unsigned>() < 1 || r["schema"].as<unsigned>() > 6) ||
         !r["revision"].is<uint32_t>() || !r["name"].is<const char *>() ||
         !r["poll_seconds"].is<uint16_t>() || !r["wifi_configured"].is<bool>() ||
         !r["wifi"].is<JsonArray>() || r["wifi"].size() != 2) return false;
@@ -156,11 +156,13 @@ bool Gateway::decode_config_(const std::string &body, const web::Config &old,
     if (!r["mqtt"].isNull()) {
       if (!r["mqtt"].is<JsonObject>()) return false;
       JsonObject m=r["mqtt"];
-      if (!keys(m,std::array{"enabled","host","port","tls","username","password","password_set","clear_password","interval","alpha_base","acthor_topic","status_base","boiler_relay","routes"}) ||
+      if (!keys(m,std::array{"enabled","host","port","tls","username","password","password_set","clear_password","interval","alpha_base","acthor_base","acthor_topic","status_base","boiler_relay","routes"}) ||
           !m["enabled"].is<bool>() || !m["tls"].is<bool>() || !m["port"].is<uint16_t>() || !m["interval"].is<uint16_t>() || !m["boiler_relay"].is<uint8_t>()) return false;
       for (const char *key:{"host","username","alpha_base","acthor_topic","status_base"}) if (!m[key].is<const char *>()) return false;
       if ((!m["password"].isNull() && !m["password"].is<const char *>()) || (!m["clear_password"].isNull() && !m["clear_password"].is<bool>())) return false;
       auto &target=out.mqtt;
+      if(r["schema"].as<unsigned>()>=6 && !m["acthor_base"].is<const char *>()) return false;
+      target.acthor_base=r["schema"].as<unsigned>()>=6 ? web::normalize_base(m["acthor_base"].as<std::string>()) : std::string();
       target.routes_configured=r["schema"].as<unsigned>()>=5;
       if(target.routes_configured) {
         if(!m["routes"].is<JsonArray>() || m["routes"].size()!=web::ROUTE_COUNT) return false;
@@ -174,7 +176,9 @@ bool Gateway::decode_config_(const std::string &body, const web::Config &old,
       }
       target.enabled=m["enabled"]; target.tls=m["tls"]; target.port=m["port"]; target.interval=m["interval"]; target.boiler_relay=m["boiler_relay"];
       target.host=m["host"].as<std::string>(); target.username=m["username"].as<std::string>();
-      target.alpha_base=m["alpha_base"].as<std::string>(); target.acthor_topic=m["acthor_topic"].as<std::string>(); target.status_base=m["status_base"].as<std::string>();
+      target.alpha_base=m["alpha_base"].as<std::string>();
+      if(r["schema"].as<unsigned>()>=6) target.alpha_base=web::normalize_base(target.alpha_base);
+      target.acthor_topic=m["acthor_topic"].as<std::string>(); target.status_base=m["status_base"].as<std::string>();
       const std::string password=m["password"].isNull()?std::string():m["password"].as<std::string>();
       const bool clear=m["clear_password"].as<bool>();
       if (!web::mqtt_password_update(old.mqtt,target,password,clear)) return false;
@@ -216,7 +220,7 @@ bool Gateway::save_config_(const web::Config &config) {
   if (body.empty() || body.size() > web::HttpRequestBody::MAX_BYTES) return false;
   nvs_handle_t handle;
   if (nvs_open("alphaess2mqtt", NVS_READWRITE, &handle) != ESP_OK) return false;
-  const bool saved = nvs_set_blob(handle, "config_v5", body.data(), body.size()) == ESP_OK && nvs_commit(handle) == ESP_OK;
+  const bool saved = nvs_set_blob(handle, "config_v6", body.data(), body.size()) == ESP_OK && nvs_commit(handle) == ESP_OK;
   nvs_close(handle);
   return saved;
 }

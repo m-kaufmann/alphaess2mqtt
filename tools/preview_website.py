@@ -17,7 +17,7 @@ class Preview:
     def __init__(self):
         self.lock = threading.RLock()
         self.scenario = "ready"
-        self.config = {"schema": 5, "acthor_http": True, "revision": 1, "name": "AlphaESS2MQTT Vorschau", "poll_seconds": 5,
+        self.config = {"schema": 6, "acthor_http": True, "revision": 1, "name": "AlphaESS2MQTT Vorschau", "poll_seconds": 5,
                        "wifi_configured": True, "wifi": [{"ssid": "Labor-WLAN", "password_set": True, "open": False},
                                                          {"ssid": "", "password_set": False, "open": False}],
                        "alphaess": {"host": "192.0.2.10", "port": 502, "unit_id": 85, "via_proxy": True},
@@ -25,10 +25,10 @@ class Preview:
         self.config["pv_meter_mode"] = 0
         self.config["proxy"] = dict(enabled=False, port=502, client_ip="")
         self.config["mqtt"] = dict(enabled=False, host="", port=8883, tls=True, username="", password_set=False,
-                                   interval=30, boiler_relay=0, alpha_base="", acthor_topic="", status_base="")
+                                   interval=30, boiler_relay=0, alpha_base="", acthor_base="", acthor_topic="", status_base="")
         self.config["mqtt"]["routes"] = [{"id": key, "enabled": False, "topic": ""} for key in ['alphaess.grid_register_raw', 'alphaess.grid_power', 'alphaess.grid_import_energy', 'alphaess.grid_export_energy', 'alphaess.battery_soc', 'alphaess.battery_status', 'alphaess.battery_power', 'alphaess.battery_charge_energy', 'alphaess.battery_discharge_energy', 'alphaess.inverter_power', 'alphaess.pv1_power', 'alphaess.pv2_power', 'alphaess.pv3_power', 'alphaess.pv_meter_power', 'alphaess.inverter_pv_energy', 'alphaess.inverter_mode', 'alphaess.system_pv_energy', 'alphaess.system_fault', 'alphaess.pv_dc_power', 'alphaess.pv_total_power', 'alphaess.house_power', 'acthor.status_code', 'acthor.relay_state', 'acthor.load_state', 'acthor.power', 'acthor.solar_share', 'acthor.grid_share', 'acthor.boiler_power', 'acthor.puffer_power', 'acthor.boiler_energy_today', 'acthor.puffer_energy_today', 'acthor.oxolon_json']]
         self.mqtt_password = ""
-        self.current = "0.1.4-dev"
+        self.current = "0.1.4"
         self.latest = ""
         self.install_started = None
         self.restart_until = 0
@@ -95,7 +95,7 @@ class Preview:
         if body.get("revision") != self.config["revision"]:
             return 409, {"error": "Einrichtungsstand geändert; neu laden"}
         try:
-            if body["schema"] != 5 or not 5 <= body["poll_seconds"] <= 300 or not body["name"].strip():
+            if body["schema"] != 6 or not 5 <= body["poll_seconds"] <= 300 or not body["name"].strip():
                 raise ValueError()
             for key in ("alphaess", "acthor"):
                 endpoint = body[key]
@@ -120,6 +120,8 @@ class Preview:
                     raise ValueError()
                 network["password_set"] = bool(passwords[index])
             mqtt = next_config["mqtt"]
+            mqtt["alpha_base"] = mqtt["alpha_base"].rstrip("/")
+            mqtt["acthor_base"] = mqtt["acthor_base"].rstrip("/")
             mqtt_password = self.mqtt_password
             password = mqtt.pop("password", "")
             clear = mqtt.pop("clear_password", False)

@@ -1,6 +1,11 @@
 # Änderungen
 
-## 0.1.4-dev — Grund für gesperrtes Speichern anzeigen
+## 0.1.4 — getrennte MQTT-Vorbelegungen und Speicherhinweise
+
+Getrennte Topicbasen für AlphaESS und AC-THOR belegen vollständige Zieltopics
+vor. Jedes Ziel bleibt frei editierbar; Basisänderungen erhalten individuelle
+Topics. Pro Messwert kann die Vorbelegung wieder übernommen werden. Schema 6
+speichert beide Basen und erhält ältere NVS-Datensätze.
 
 Bei ungespeicherten Änderungen steht der konkrete Sperrgrund bei der
 Speichern-Schaltfläche. Ungültige Status-Topicbasen mit abschließendem Slash,
