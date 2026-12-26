@@ -1,15 +1,15 @@
 {
   "name": "AlphaESS2MQTT",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "channel": "stable",
   "builds": [
     {
       "chipFamily": "ESP32",
       "ota": {
-        "path": "https://m-kaufmann.github.io/alphaess2mqtt/firmware/esp32-4mb-v1/0.1.5/firmware.ota.bin",
-        "md5": "ab1dd1aa548a2f5abb713d465e1adee0",
-        "summary": "AC-THOR-JSON wie HASS: Zeitstempel, Boiler-/Pufferleistung und beobachtete Tagesenergien; Relaiszuordnung und Left-Integration bleiben erhalten, Teilwertqualität separat.",
-        "release_url": "https://github.com/m-kaufmann/alphaess2mqtt/releases/tag/v0.1.5"
+        "path": "https://m-kaufmann.github.io/alphaess2mqtt/firmware/esp32-4mb-v1/0.1.6/firmware.ota.bin",
+        "md5": "069359321dd1f8d3d409c12706973861",
+        "summary": "Freigegebenes Blau-Silber-Layout, silbergraue Statuszeile, lokale Icons, IP-Anzeige und grüne Verbindungshäkchen; alle Einstellungen bleiben erhalten.",
+        "release_url": "https://github.com/m-kaufmann/alphaess2mqtt/releases/tag/v0.1.6"
       }
     }
   ]

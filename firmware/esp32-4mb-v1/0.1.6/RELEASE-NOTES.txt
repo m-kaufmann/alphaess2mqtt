@@ -1,0 +1,21 @@
+AlphaESS2MQTT 0.1.6 / ESP32 classic / 4 MiB / esp32-4mb-v1
+
+Approved blue/silver layout, neutral silver success bar with green check,
+local SVG favicon and 180px touch icon. Diagnostic IPs and confirmed connection
+badges; stale or offline states cannot keep green checks. No transport, counter,
+configuration schema, partition or MQTT changes.
+
+OTA: use System / Firmware on the gateway; check, confirm version, install.
+firmware.ota.bin is the app image, not the USB factory image.
+WLAN and saved device/MQTT configuration remain in the unchanged NVS partition.
+MQTT is disabled by default; no settings on HASS, AC-THOR or FritzGateway are changed.
+
+Stable manifest: https://m-kaufmann.github.io/alphaess2mqtt/firmware/esp32-4mb-v1/stable/manifest.json
+The legacy testing manifest offers exactly the same stable image for 0.1.x-dev.
+New firmware polls the stable path. Installation remains a separate user action.
+
+Sources: this tagged project plus corresponding-sources.tar.gz contains the
+build's ESPHome sources, generated C++ sources, ESP-IDF and managed component
+sources and licenses. Build instructions: project/README.md and firmware/esp32.yaml.
+Use ghcr.io/esphome/esphome:2026.10.1 and esphome compile firmware/esp32.yaml.
+Dependency versions and compiler are pinned in build.json and dependencies.lock.
