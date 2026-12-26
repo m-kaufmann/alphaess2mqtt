@@ -1,7 +1,7 @@
 # Generic development build. No site endpoints or credentials are embedded.
 substitutions:
   name: alphaess2mqtt
-  firmware_version: 0.1.3-dev
+  firmware_version: 0.1.3
 esphome:
   name: ${name}
   name_add_mac_suffix: true
@@ -41,8 +41,8 @@ update:
     id: gateway_firmware_update
     name: Gateway Firmware
     internal: true
-    # Reserved own testing channel; no manifest/release has been published.
-    source: https://m-kaufmann.github.io/alphaess2mqtt/firmware/esp32-4mb-v1/testing/manifest.json
+    # Stable OTA channel; installation remains a separate explicit user action.
+    source: https://m-kaufmann.github.io/alphaess2mqtt/firmware/esp32-4mb-v1/stable/manifest.json
     update_interval: never
 ota:
   - platform: esphome

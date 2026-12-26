@@ -28,7 +28,7 @@ class Preview:
                                    interval=30, boiler_relay=0, alpha_base="", acthor_topic="", status_base="")
         self.config["mqtt"]["routes"] = [{"id": key, "enabled": False, "topic": ""} for key in ['alphaess.grid_register_raw', 'alphaess.grid_power', 'alphaess.grid_import_energy', 'alphaess.grid_export_energy', 'alphaess.battery_soc', 'alphaess.battery_status', 'alphaess.battery_power', 'alphaess.battery_charge_energy', 'alphaess.battery_discharge_energy', 'alphaess.inverter_power', 'alphaess.pv1_power', 'alphaess.pv2_power', 'alphaess.pv3_power', 'alphaess.pv_meter_power', 'alphaess.inverter_pv_energy', 'alphaess.inverter_mode', 'alphaess.system_pv_energy', 'alphaess.system_fault', 'alphaess.pv_dc_power', 'alphaess.pv_total_power', 'alphaess.house_power', 'acthor.status_code', 'acthor.relay_state', 'acthor.load_state', 'acthor.power', 'acthor.solar_share', 'acthor.grid_share', 'acthor.boiler_power', 'acthor.puffer_power', 'acthor.boiler_energy_today', 'acthor.puffer_energy_today', 'acthor.oxolon_json']]
         self.mqtt_password = ""
-        self.current = "0.1.3-dev"
+        self.current = "0.1.3"
         self.latest = ""
         self.install_started = None
         self.restart_until = 0
@@ -84,7 +84,7 @@ class Preview:
                 self.started = time.monotonic()
         installing = self.install_started is not None
         available = bool(self.latest and self.latest != self.current)
-        return {"enabled": True, "current": self.current, "latest": self.latest, "channel": "testing",
+        return {"enabled": True, "current": self.current, "latest": self.latest, "channel": "stable",
                 "profile": "esp32-4mb-v1", "device": "ALPHAESS-PREVIEW", "failed": False, "checking": False,
                 "installing": installing, "can_install": available and not installing,
                 "can_check": not installing and self.scenario != "offline", "progress": progress,

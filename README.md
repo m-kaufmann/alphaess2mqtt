@@ -1,8 +1,8 @@
 # AlphaESS2MQTT
 
 Eigenständiges ESP32-WLAN-Gateway für ausschließlich lesenden Zugriff auf
-AlphaESS und AC-THOR. Entwicklungsversion **0.1.3-dev**, noch keine
-Hardwarefreigabe und kein Firmwaredownload.
+AlphaESS und AC-THOR. Firmware **0.1.3**, Stable-Kanal für das Profil `esp32-4mb-v1`.
+[OTA und Releaseumfang](docs/stable-0.1.3.md).
 
 ## Implementierter Entwicklungsstand
 
@@ -36,11 +36,11 @@ Hardwarefreigabe und kein Firmwaredownload.
   NVS-Checkpoints. Unvollständige Tageswerte werden im bestehenden JSON ausgelassen.
 - Transaktions-/Geräte-ID, Funktionscode, Länge, Byteanzahl und Exceptions werden
   geprüft. Unvollständige Zyklen veröffentlichen unbekannt statt Null.
-- Eigene OTA-Projektkennung und HTTPS-Komponenten; eigener Testmanifest-Pfad,
+- Eigene OTA-Projektkennung und HTTPS-Komponenten; eigener Stable-Manifest-Pfad,
   automatische Updateprüfung deaktiviert. Manuelle Web-Updateprüfung,
   ausdrückliche Bestätigung der angebotenen Version und Fortschrittsanzeige.
   Erfolg wird erst bei gleicher Gerätekennung und laufender Zielversion
-  gemeldet. Es gibt noch kein veröffentlichtes Manifest oder Firmwareangebot.
+  gemeldet. Das Stable-Angebot wird ausdrücklich getrennt von der Installation veröffentlicht.
 
 Die Endpunkte sind im generischen Profil absichtlich **0.0.0.0** und damit
 deaktiviert. Es sind keine Standortdaten oder Zugangsdaten eingebaut.
@@ -148,7 +148,7 @@ python3 tools/check_partitions.py firmware/.esphome/build/alphaess2mqtt/partitio
 
 Die Hosttests benötigen C++17/Clang, Python 3 und Node.js. Sie verwenden ausschließlich simulierte Modbus-Server auf
 127.0.0.1 (Modbus und HTTP). Sie verbinden sich weder mit Geräten noch mit einem MQTT-Broker.
-Reale USB-Installationen und Tests benötigen einen separaten Geräteauftrag. Der aktuelle Stand enthält keinen Upload- oder Release-Automatismus.
+Reale USB-Installationen und Tests benötigen einen separaten Geräteauftrag. Ein Stable-Release installiert nichts auf Geräten.
 
 Website ohne ESP32 prüfen:
 

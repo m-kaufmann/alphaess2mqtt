@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.1.3 — Stable-OTA-Angebot
+
+Veröffentlichung der WLAN-/MQTT-/Messwertanzeige für esp32-4mb-v1.
+Neue Firmware nutzt direkt den Stable-Pfad. Bisherige Entwicklungsfirmware
+erreicht dieselbe Stable-Datei über einen kompatiblen Testmanifest-Verweis.
+Installation ausschließlich nach eigener Bestätigung auf dem Gateway.
+
 ## 0.1.3-dev — letzte Messwerte in der MQTT-Einrichtung
 
 Jede MQTT-Zeile zeigt den letzten Messwert mit Einheit und Gültigkeit.
