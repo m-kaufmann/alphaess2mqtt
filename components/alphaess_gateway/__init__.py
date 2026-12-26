@@ -2,7 +2,7 @@
 import esphome.codegen as cg
 import esphome.config_validation as cv
 from esphome.components import binary_sensor, sensor, socket, text_sensor
-from esphome.components import esp32
+from esphome.components import esp32, wifi
 from esphome.components.http_request.update import HttpRequestUpdate
 from esphome.const import CONF_ID
 
@@ -56,6 +56,7 @@ CONFIG_SCHEMA = cv.All(
 
 
 async def to_code(config):
+    wifi.request_wifi_scan_results_listener()
     var = cg.new_Pvariable(config[CONF_ID])
     await cg.register_component(var, config)
     esp32.include_builtin_idf_component("mqtt")

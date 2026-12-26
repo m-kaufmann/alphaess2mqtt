@@ -8,7 +8,16 @@ namespace esphome::alphaess_gateway::web {
 struct Network { std::string ssid, password; };
 struct Endpoint { std::string host = "0.0.0.0"; uint16_t port = 502; uint8_t unit = 1; bool via_proxy = false; };
 struct Proxy { bool enabled=false; uint16_t port=502; std::string client_ip; };
+constexpr unsigned ROUTE_COUNT=telemetry::COUNT+11;
+struct Route { bool enabled=false; std::string topic; };
+inline std::string route_id(unsigned n) {
+  if(n<telemetry::COUNT) return std::string("alphaess.")+telemetry::NAMES[n];
+  constexpr const char *names[]={"status_code","relay_state","load_state","power","solar_share","grid_share","boiler_power","puffer_power","boiler_energy_today","puffer_energy_today","oxolon_json"};
+  return std::string("acthor.")+names[n-telemetry::COUNT];
+}
 struct Mqtt {
+  bool routes_configured=false;
+  std::array<Route,ROUTE_COUNT> routes{};
   bool enabled=false, tls=true;
   uint16_t port=8883, interval=30;
   uint8_t boiler_relay=0;
@@ -69,6 +78,12 @@ inline bool topic(const std::string &value, bool optional=true) {
   for (unsigned char c:value) if (c<=32 || c=='+' || c=='#') return false;
   return true;
 }
+inline Route effective_route(const Mqtt &m,unsigned n) {
+  if(m.routes_configured) return m.routes[n];
+  if(n<telemetry::COUNT && !m.alpha_base.empty()) return {true,m.alpha_base+"/"+telemetry::NAMES[n]};
+  if(n==ROUTE_COUNT-1 && !m.acthor_topic.empty()) return {true,m.acthor_topic};
+  return {};
+}
 inline bool mqtt_password_update(const Mqtt &old, Mqtt &next, const std::string &password, bool clear) {
   if (!clean_text(password,128) || (clear && !password.empty())) return false;
   const bool same=next.host==old.host && next.port==old.port && next.tls==old.tls && next.username==old.username;
@@ -84,8 +99,17 @@ inline std::string validate_mqtt(const Mqtt &m) {
     return "MQTT-Verbindung oder Intervall ungueltig";
   for (unsigned char c:m.host) if (!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='.'||c=='-'||c=='_')) return "MQTT-Host ungueltig";
   if (!topic(m.alpha_base) || !topic(m.acthor_topic) || !topic(m.status_base)) return "MQTT-Topic ungueltig";
-  if (m.enabled && (m.host.empty() || m.status_base.empty() || (m.alpha_base.empty() && m.acthor_topic.empty()))) return "MQTT benoetigt Broker, Statusbasis und mindestens eine Ausgabe";
-  if (!m.acthor_topic.empty()) {
+  bool any=false;
+  for(unsigned n=0;n<ROUTE_COUNT;++n) {
+    const auto r=effective_route(m,n);
+    if(!topic(r.topic) || (r.enabled && r.topic.empty())) return "Messwert-Topic ungueltig";
+    if(!r.enabled) continue;
+    any=true;
+    if(r.topic==m.status_base+"/quality" || r.topic==m.status_base+"/availability") return "Messwert- und Status-Topics kollidieren";
+    for(unsigned j=0;j<n;++j) { const auto other=effective_route(m,j); if(other.enabled && other.topic==r.topic) return "Doppelte Messwert-Topics"; }
+  }
+  if (m.enabled && (m.host.empty() || m.status_base.empty() || !any)) return "MQTT benoetigt Broker, Statusbasis und mindestens eine Ausgabe";
+  if (!m.routes_configured && !m.acthor_topic.empty()) {
     for (const char *name:telemetry::NAMES) if (m.acthor_topic==m.alpha_base+"/"+name) return "MQTT-Topics kollidieren";
     for (const char *name:{"/availability","/quality"}) if (m.acthor_topic==m.status_base+name) return "MQTT-Topics kollidieren";
   }

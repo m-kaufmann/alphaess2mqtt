@@ -94,7 +94,7 @@ bool Gateway::firmware_request_(bool install, const std::string &version, std::s
   xSemaphoreTake(web_mutex_, portMAX_DELAY);
   if (std::time(nullptr) < 1700000000) error = "Uhrzeit noch nicht synchronisiert; HTTPS benoetigt eine gueltige Uhrzeit";
   else if (!wifi_ready_.load()) error = "Standort-WLAN nicht verbunden";
-  else if (restart_requested_.load() || firmware_action_ || firmware_state_.checking || firmware_state_.installing) error = "Updatevorgang bereits aktiv";
+  else if (restart_requested_.load() || scan_busy_ || firmware_action_ || firmware_state_.checking || firmware_state_.installing) error = "Updatevorgang bereits aktiv";
   else if (install && version != firmware_state_.latest) error = "Versionsangebot geaendert; erneut pruefen";
   else if (install) error = firmware::reject(firmware_state_, firmware_millis());
   if (error.empty()) { firmware_expected_ = version; firmware_action_ = install ? 2 : 1; }

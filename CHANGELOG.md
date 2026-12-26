@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.1.2-dev — WLAN-Suche, MQTT-Zieltopics und Website
+
+Asynchrone WLAN-Netzsuche mit SSID-Auswahl für beide Profile. Pro Messwert
+konfigurierbare MQTT-Aktivierung und vollständiges Zieltopic, Schema 5 mit
+Migration der bisherigen Topicbasen und erhaltenem Rückweg. Der globale
+MQTT-Schalter bleibt maßgeblich. Offene Messwertbereiche und Tastaturfokus
+bleiben beim Aktualisieren erhalten. Text-/Zahlen-/Auswahlfelder sind auch
+in Safari einheitlich 44 Pixel hoch.
+
 ## 0.1.1-dev — lesender AC-THOR-HTTP-Zugriff
 
 Wählbares HTTP GET /data.jsn für AC-THOR 9s mit festem Leseweg, begrenzten

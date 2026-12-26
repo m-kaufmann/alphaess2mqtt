@@ -1,7 +1,7 @@
 # Generic development build. No site endpoints or credentials are embedded.
 substitutions:
   name: alphaess2mqtt
-  firmware_version: 0.1.1-dev
+  firmware_version: 0.1.2-dev
 esphome:
   name: ${name}
   name_add_mac_suffix: true

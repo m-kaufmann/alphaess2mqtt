@@ -8,7 +8,7 @@ inline std::string build_json(const json::json_build_t &build) {
   build(document.to<JsonObject>());
   if (document.overflowed()) return "";
   const size_t length = measureJson(document);
-  if (length > 8192) return "";
+  if (length > 16384) return "";
   std::string result;
   result.reserve(length);
   if (serializeJson(document, result) != length) return "";

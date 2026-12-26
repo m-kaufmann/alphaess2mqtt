@@ -8,7 +8,7 @@ namespace esphome::alphaess_gateway::web {
 // Never parse or dispatch partial, reordered or oversized request bodies.
 class HttpRequestBody {
  public:
-  static constexpr size_t MAX_BYTES = 4096;
+  static constexpr size_t MAX_BYTES = 12288;
   void reset() { body_.clear(); total_ = 0; seen_ = false; valid_ = false; }
   void append(const uint8_t *data, size_t len, size_t index, size_t total) {
     if (index == 0) {

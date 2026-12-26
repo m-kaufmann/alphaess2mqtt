@@ -31,15 +31,16 @@ inline bool timestamp(const std::string &text) {
 inline std::vector<Message> messages(const web::Mqtt &config,
     const std::array<double,COUNT> &alpha, uint32_t valid,
     const std::array<double,COUNT> &acthor, bool acthor_valid,
-    const DayEnergy &energy, const std::string &stamp) {
+    const DayEnergy &energy, const std::string &stamp, uint32_t acthor_fields=0) {
   std::vector<Message> result;
   if (!config.enabled) return result;
-  if (!config.alpha_base.empty()) for (unsigned n=0;n<COUNT;++n) {
+  if (!config.routes_configured && !config.alpha_base.empty()) for (unsigned n=0;n<COUNT;++n) {
     if (!(valid&bit(n))) continue;
     const auto value=number(alpha[n]);
     if (!value.empty()) result.push_back({config.alpha_base+"/"+NAMES[n],value});
   }
-  if (!config.acthor_topic.empty() && acthor_valid && timestamp(stamp) &&
+  const auto json_route=web::effective_route(config,web::ROUTE_COUNT-1);
+  if (json_route.enabled && acthor_valid && timestamp(stamp) &&
       (acthor[1]==0 || acthor[1]==1) && std::isfinite(acthor[3]) && acthor[3]>=0 && acthor[3]<=11000) {
     const bool boiler=acthor[1]==config.boiler_relay;
     std::string body="{\"zeitstempel\":\""+stamp+"\",\"puffer_leistung\":"+number(boiler?0:acthor[3])+",\"boiler_leistung\":"+number(boiler?acthor[3]:0);
@@ -47,7 +48,26 @@ inline std::vector<Message> messages(const web::Mqtt &config,
     for (unsigned i:{0U,1U,2U,3U,5U,6U,8U,9U}) date=date*10+unsigned(stamp[i]-'0');
     if (energy.complete && energy.day==date) body+=",\"puffer_energie_heute\":"+number(energy.puffer)+",\"boiler_energie_heute\":"+number(energy.boiler);
     body+="}";
-    result.push_back({config.acthor_topic,body});
+    result.push_back({json_route.topic,body});
+  }
+  if(config.routes_configured) for(unsigned n=0;n<web::ROUTE_COUNT-1;++n) {
+    const auto route=web::effective_route(config,n);
+    if(!route.enabled || route.topic.empty()) continue;
+    double value=0; bool good=false;
+    if(n<COUNT) { good=valid&bit(n); value=alpha[n]; }
+    else {
+      const unsigned field=n-COUNT;
+      if(field<6) { good=acthor_fields&bit(field); value=acthor[field]; }
+      else if(field<8) { good=acthor_valid; value=(acthor[1]==config.boiler_relay)==(field==6) ? acthor[3] : 0; }
+      else {
+        uint32_t date=0;
+        if(timestamp(stamp)) for(unsigned i:{0U,1U,2U,3U,5U,6U,8U,9U}) date=date*10+unsigned(stamp[i]-'0');
+        good=energy.complete && energy.day==date && date;
+        value=field==8?energy.boiler:energy.puffer;
+      }
+    }
+    const auto payload=good?number(value):std::string();
+    if(!payload.empty()) result.push_back({route.topic,payload});
   }
   return result;
 }

@@ -96,3 +96,8 @@ Proxy](internal-proxy-2026-12-25.md) ist als nächste optionale Betriebsart erg�
 [HTTP-Adapter, Schema 4 und Prüfnachweise](acthor-http-2026-12-26.md) ergänzen
 den initialen Entwurf auf a81eb90. Externer AlphaESS-Proxy und bestehende HASS-
 Einbindung bleiben unabhängig. Ein USB-Upload benötigt einen eigenen Auftrag.
+
+## WLAN-Suche, MQTT-Routen und UI
+
+[Schema 5, Netzsuche und Prüfnachweise](wifi-routing-ui-2026-12-26.md) setzen
+das initiale Paket auf 15bf584 fort.

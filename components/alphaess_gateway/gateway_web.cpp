@@ -31,7 +31,7 @@ void Gateway::init_web_() {
   }
   nvs_handle_t handle;
   if (nvs_open("alphaess2mqtt", NVS_READONLY, &handle) == ESP_OK) {
-    for (const char *key:{"config_v4","config_v3","config_v2","config_v1"}) {
+    for (const char *key:{"config_v5","config_v4","config_v3","config_v2","config_v1"}) {
       size_t size=0;
       if (nvs_get_blob(handle,key,nullptr,&size)!=ESP_OK) continue;
       if (!size || size>web::HttpRequestBody::MAX_BYTES) { boot_message_="Gespeicherte Einrichtung ungueltig; vorheriger Stand oder Grundprofil aktiv"; continue; }
@@ -49,6 +49,7 @@ void Gateway::init_web_() {
   mqtt_config_=config_.mqtt;
   proxy_config_=config_.proxy;
   auto *wifi = wifi::global_wifi_component;
+  wifi->add_scan_results_listener(this);
   auto ap = wifi->get_ap();
   ap.set_ssid("AlphaESS2MQTT-" + get_mac_address().substr(6));
   ap.set_password("");
@@ -95,13 +96,14 @@ void Gateway::web_tick_() {
     config_.wifi[0].password = wifi->get_sta().get_password().c_str();
   }
   xSemaphoreGive(web_mutex_);
+  scan_tick_();
   firmware_tick_();
   mqtt_tick_();
 }
 
 std::string Gateway::config_json_(const web::Config &c, bool secrets) {
   return web::build_json([&](JsonObject r) {
-    r["schema"] = 4; r["acthor_http"] = c.acthor_http; r["revision"] = c.revision; r["name"] = c.name;
+    r["schema"] = 5; r["acthor_http"] = c.acthor_http; r["revision"] = c.revision; r["name"] = c.name;
     r["poll_seconds"] = c.poll_seconds; r["pv_meter_mode"]=c.pv_meter_mode; r["wifi_configured"] = c.wifi_configured;
     auto p=r["proxy"].to<JsonObject>(); p["enabled"]=c.proxy.enabled; p["port"]=c.proxy.port; p["client_ip"]=c.proxy.client_ip;
     auto m=r["mqtt"].to<JsonObject>();
@@ -109,6 +111,11 @@ std::string Gateway::config_json_(const web::Config &c, bool secrets) {
     m["username"]=c.mqtt.username; m["password_set"]=!c.mqtt.password.empty(); m["interval"]=c.mqtt.interval;
     m["alpha_base"]=c.mqtt.alpha_base; m["acthor_topic"]=c.mqtt.acthor_topic; m["status_base"]=c.mqtt.status_base;
     m["boiler_relay"]=c.mqtt.boiler_relay;
+    auto routes=m["routes"].to<JsonArray>();
+    for(unsigned n=0;n<web::ROUTE_COUNT;++n) {
+      const auto route=web::effective_route(c.mqtt,n); auto row=routes.add<JsonObject>();
+      row["id"]=web::route_id(n); row["enabled"]=route.enabled; row["topic"]=route.topic;
+    }
     if (secrets) m["password"]=c.mqtt.password;
     auto networks = r["wifi"].to<JsonArray>();
     for (const auto &w : c.wifi) {
@@ -130,7 +137,7 @@ bool Gateway::decode_config_(const std::string &body, const web::Config &old,
   out = old;
   const bool parsed = json::parse_json(body, [&](JsonObject r) {
     if (!keys(r, std::array{"schema", "revision", "name", "poll_seconds", "wifi_configured", "wifi", "alphaess", "acthor", "mqtt", "pv_meter_mode", "proxy", "acthor_http"}) ||
-        !r["schema"].is<unsigned>() || (r["schema"].as<unsigned>() < 1 || r["schema"].as<unsigned>() > 4) ||
+        !r["schema"].is<unsigned>() || (r["schema"].as<unsigned>() < 1 || r["schema"].as<unsigned>() > 5) ||
         !r["revision"].is<uint32_t>() || !r["name"].is<const char *>() ||
         !r["poll_seconds"].is<uint16_t>() || !r["wifi_configured"].is<bool>() ||
         !r["wifi"].is<JsonArray>() || r["wifi"].size() != 2) return false;
@@ -149,11 +156,22 @@ bool Gateway::decode_config_(const std::string &body, const web::Config &old,
     if (!r["mqtt"].isNull()) {
       if (!r["mqtt"].is<JsonObject>()) return false;
       JsonObject m=r["mqtt"];
-      if (!keys(m,std::array{"enabled","host","port","tls","username","password","password_set","clear_password","interval","alpha_base","acthor_topic","status_base","boiler_relay"}) ||
+      if (!keys(m,std::array{"enabled","host","port","tls","username","password","password_set","clear_password","interval","alpha_base","acthor_topic","status_base","boiler_relay","routes"}) ||
           !m["enabled"].is<bool>() || !m["tls"].is<bool>() || !m["port"].is<uint16_t>() || !m["interval"].is<uint16_t>() || !m["boiler_relay"].is<uint8_t>()) return false;
       for (const char *key:{"host","username","alpha_base","acthor_topic","status_base"}) if (!m[key].is<const char *>()) return false;
       if ((!m["password"].isNull() && !m["password"].is<const char *>()) || (!m["clear_password"].isNull() && !m["clear_password"].is<bool>())) return false;
       auto &target=out.mqtt;
+      target.routes_configured=r["schema"].as<unsigned>()>=5;
+      if(target.routes_configured) {
+        if(!m["routes"].is<JsonArray>() || m["routes"].size()!=web::ROUTE_COUNT) return false;
+        for(unsigned n=0;n<web::ROUTE_COUNT;++n) {
+          auto row=m["routes"][n];
+          if(!row.is<JsonObject>() || !keys(row.as<JsonObject>(),std::array{"id","enabled","topic"}) ||
+             !row["id"].is<const char *>() || row["id"].as<std::string>()!=web::route_id(n) ||
+             !row["enabled"].is<bool>() || !row["topic"].is<const char *>()) return false;
+          target.routes[n]={row["enabled"].as<bool>(),row["topic"].as<std::string>()};
+        }
+      }
       target.enabled=m["enabled"]; target.tls=m["tls"]; target.port=m["port"]; target.interval=m["interval"]; target.boiler_relay=m["boiler_relay"];
       target.host=m["host"].as<std::string>(); target.username=m["username"].as<std::string>();
       target.alpha_base=m["alpha_base"].as<std::string>(); target.acthor_topic=m["acthor_topic"].as<std::string>(); target.status_base=m["status_base"].as<std::string>();
@@ -198,7 +216,7 @@ bool Gateway::save_config_(const web::Config &config) {
   if (body.empty() || body.size() > web::HttpRequestBody::MAX_BYTES) return false;
   nvs_handle_t handle;
   if (nvs_open("alphaess2mqtt", NVS_READWRITE, &handle) != ESP_OK) return false;
-  const bool saved = nvs_set_blob(handle, "config_v4", body.data(), body.size()) == ESP_OK && nvs_commit(handle) == ESP_OK;
+  const bool saved = nvs_set_blob(handle, "config_v5", body.data(), body.size()) == ESP_OK && nvs_commit(handle) == ESP_OK;
   nvs_close(handle);
   return saved;
 }
@@ -305,6 +323,7 @@ void Gateway::handleRequest(AsyncWebServerRequest *request) {
     serve_json_(request, code, web::build_json([&](JsonObject r) { r["error"] = message; }));
   };
   if (request->method() == HTTP_GET) {
+    if(url=="/gateway/api/wifi/scan") { serve_json_(request,200,scan_json_()); return; }
     if (url == "/" || url == "/gateway" || url == "/gateway/") {
       auto *response = request->beginResponse(200, "text/html; charset=utf-8",
           reinterpret_cast<const uint8_t *>(GATEWAY_PAGE), sizeof(GATEWAY_PAGE) - 1);
@@ -328,6 +347,16 @@ void Gateway::handleRequest(AsyncWebServerRequest *request) {
   const auto content_type = request->get_header("Content-Type");
   if (!complete || !content_type || content_type->find("application/json") != 0 ||
       request->contentLength() > web::HttpRequestBody::MAX_BYTES) { fail(400, "Vollstaendiges JSON erforderlich"); return; }
+  if(url=="/gateway/api/wifi/scan") {
+    if(!json::parse_json(body,[](JsonObject r){return r.size()==0;})) { fail(400,"Leeres JSON-Objekt erwartet"); return; }
+    xSemaphoreTake(web_mutex_,portMAX_DELAY);
+    const bool blocked=scan_busy_ || restart_requested_.load() || firmware_action_ || firmware_state_.checking || firmware_state_.installing ||
+        (scan_started_ && uint32_t(millis()-scan_started_)<10000U);
+    if(!blocked) { scan_busy_=true; scan_started_=millis(); scan_error_.clear(); scan_networks_.clear(); scan_requested_=true; }
+    xSemaphoreGive(web_mutex_);
+    if(blocked) { fail(409,"WLAN-Suche oder Systemvorgang bereits aktiv; bitte kurz warten"); return; }
+    serve_json_(request,202,"{\"accepted\":true}"); return;
+  }
   if (url == "/gateway/api/firmware/check" || url == "/gateway/api/firmware/install") {
     const bool install = url == "/gateway/api/firmware/install";
     std::string version, error;
@@ -353,7 +382,7 @@ void Gateway::handleRequest(AsyncWebServerRequest *request) {
   error=web::validate_proxy(next,web_ip_);
   if (!error.empty()) { xSemaphoreGive(web_mutex_); fail(400,error); return; }
   if (next.revision != config_.revision || config_.revision == UINT32_MAX || restart_requested_.load() ||
-      firmware_action_ || firmware_state_.checking || firmware_state_.installing) {
+      scan_busy_ || firmware_action_ || firmware_state_.checking || firmware_state_.installing) {
     xSemaphoreGive(web_mutex_); fail(409, "Einrichtung geaendert oder Vorgang aktiv; neu laden"); return;
   }
   ++next.revision;

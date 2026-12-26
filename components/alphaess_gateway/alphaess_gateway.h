@@ -12,6 +12,7 @@
 #include "freertos/semphr.h"
 #include "esphome/components/web_server_base/web_server_base.h"
 #include "web_config.h"
+#include "esphome/components/wifi/wifi_component.h"
 #include "http_request_body.h"
 #include "firmware_policy.h"
 #include "alpha_profile.h"
@@ -25,7 +26,7 @@
 #include "modbus_proxy.h"
 
 namespace esphome::alphaess_gateway {
-class Gateway : public PollingComponent, public AsyncWebHandler {
+class Gateway : public PollingComponent, public AsyncWebHandler, public wifi::WiFiScanResultsListener {
  public:
   void set_endpoint(unsigned i, const std::string &host, uint16_t port, uint8_t unit);
   void set_connected(unsigned i, binary_sensor::BinarySensor *s) { endpoints_[i].connected = s; }
@@ -35,6 +36,7 @@ class Gateway : public PollingComponent, public AsyncWebHandler {
   void loop() override;
   void update() override;
   void dump_config() override;
+  void on_wifi_scan_results(const wifi::wifi_scan_vector_t<wifi::WiFiScanResult> &results) override;
   float get_setup_priority() const override { return setup_priority::WIFI + 1.0f; }
   bool canHandle(AsyncWebServerRequest *request) const override;
   void handleRequest(AsyncWebServerRequest *request) override;
@@ -91,6 +93,12 @@ class Gateway : public PollingComponent, public AsyncWebHandler {
   };
   std::array<DeviceView, 2> views_{};
   SemaphoreHandle_t web_mutex_ = nullptr;
+  struct ScanNetwork { std::string ssid; int rssi; bool secured; };
+  std::vector<ScanNetwork> scan_networks_;
+  std::atomic<bool> scan_requested_{false};
+  bool scan_busy_=false; uint32_t scan_started_=0; std::string scan_error_;
+  void scan_tick_();
+  std::string scan_json_();
   web::Config config_;
   bool acthor_http_ = true;
   web::HttpRequestBody request_body_;

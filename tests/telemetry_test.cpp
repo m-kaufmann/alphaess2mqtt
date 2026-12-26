@@ -58,5 +58,18 @@ int main() {
   values[GRID]=std::numeric_limits<double>::quiet_NaN();
   output=messages(mqtt,values,bit(GRID),heater,true,energy,"bad timestamp"); assert(output.empty());
   assert(number(0)=="0" && number(20.4)=="20.4" && !timestamp("2026-12-26\"bad-data"));
+  mqtt.routes_configured=true; mqtt.routes[GRID]={true,"test/grid"};
+  mqtt.routes[COUNT+3]={true,"test/heater"};
+  mqtt.routes[COUNT+8]={true,"test/day"};
+  assert(web::validate_mqtt(mqtt).empty());
+  values[GRID]=-50;
+  output=messages(mqtt,values,bit(GRID),heater,true,energy,"2026-12-26 12:00:00",bit(3));
+  assert(output.size()==3 && output[0].topic=="test/grid" && output[0].payload=="-50" && output[1].payload=="3600");
+  energy.complete=false;
+  output=messages(mqtt,values,0,heater,false,energy,"2026-12-26 12:00:00",bit(3));
+  assert(output.size()==1 && output[0].topic=="test/heater");
+  mqtt.routes[COUNT+3].topic="test/grid"; assert(!web::validate_mqtt(mqtt).empty());
+  mqtt.routes[COUNT+3].topic=mqtt.status_base+"/availability"; assert(!web::validate_mqtt(mqtt).empty());
+  mqtt.enabled=false; assert(messages(mqtt,values,bit(GRID),heater,true,energy,"2026-12-26 12:00:00",63).empty());
   std::cout << "AlphaESS decoding, per-field validity, PV role, day boundaries/gaps/restart and Oxolon MQTT messages passed\n";
 }

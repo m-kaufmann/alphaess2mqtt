@@ -17,7 +17,7 @@ class Preview:
     def __init__(self):
         self.lock = threading.RLock()
         self.scenario = "ready"
-        self.config = {"schema": 4, "acthor_http": True, "revision": 1, "name": "AlphaESS2MQTT Vorschau", "poll_seconds": 5,
+        self.config = {"schema": 5, "acthor_http": True, "revision": 1, "name": "AlphaESS2MQTT Vorschau", "poll_seconds": 5,
                        "wifi_configured": True, "wifi": [{"ssid": "Labor-WLAN", "password_set": True, "open": False},
                                                          {"ssid": "", "password_set": False, "open": False}],
                        "alphaess": {"host": "192.0.2.10", "port": 502, "unit_id": 85, "via_proxy": True},
@@ -26,12 +26,14 @@ class Preview:
         self.config["proxy"] = dict(enabled=False, port=502, client_ip="")
         self.config["mqtt"] = dict(enabled=False, host="", port=8883, tls=True, username="", password_set=False,
                                    interval=30, boiler_relay=0, alpha_base="", acthor_topic="", status_base="")
+        self.config["mqtt"]["routes"] = [{"id": key, "enabled": False, "topic": ""} for key in ['alphaess.grid_register_raw', 'alphaess.grid_power', 'alphaess.grid_import_energy', 'alphaess.grid_export_energy', 'alphaess.battery_soc', 'alphaess.battery_status', 'alphaess.battery_power', 'alphaess.battery_charge_energy', 'alphaess.battery_discharge_energy', 'alphaess.inverter_power', 'alphaess.pv1_power', 'alphaess.pv2_power', 'alphaess.pv3_power', 'alphaess.pv_meter_power', 'alphaess.inverter_pv_energy', 'alphaess.inverter_mode', 'alphaess.system_pv_energy', 'alphaess.system_fault', 'alphaess.pv_dc_power', 'alphaess.pv_total_power', 'alphaess.house_power', 'acthor.status_code', 'acthor.relay_state', 'acthor.load_state', 'acthor.power', 'acthor.solar_share', 'acthor.grid_share', 'acthor.boiler_power', 'acthor.puffer_power', 'acthor.boiler_energy_today', 'acthor.puffer_energy_today', 'acthor.oxolon_json']]
         self.mqtt_password = ""
-        self.current = "0.1.1-dev"
+        self.current = "0.1.2-dev"
         self.latest = ""
         self.install_started = None
         self.restart_until = 0
         self.started = time.monotonic() - 3600
+        self.scan_started = 0
         self.passwords = ["preview-example-password", ""]
 
     def status(self):
@@ -93,7 +95,7 @@ class Preview:
         if body.get("revision") != self.config["revision"]:
             return 409, {"error": "Einrichtungsstand geändert; neu laden"}
         try:
-            if body["schema"] != 4 or not 5 <= body["poll_seconds"] <= 300 or not body["name"].strip():
+            if body["schema"] != 5 or not 5 <= body["poll_seconds"] <= 300 or not body["name"].strip():
                 raise ValueError()
             for key in ("alphaess", "acthor"):
                 endpoint = body[key]
@@ -171,6 +173,8 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if state.scenario == "disconnected":
                 return self.send_json(503, {"error": "Simulierter Verbindungsabbruch"})
+            if path.path == "/gateway/api/wifi/scan":
+                return self.send_json(200, {"scanning": time.monotonic() - state.scan_started < 1, "error": "", "networks": [{"ssid": "Labor-WLAN", "rssi": -44, "secured": True}, {"ssid": "Gastnetz", "rssi": -63, "secured": False}]})
             if path.path == "/gateway/api/status":
                 return self.send_json(200, state.status())
             if path.path == "/gateway/api/config":
@@ -185,7 +189,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(403, {"error": "Origin oder Token ungültig"})
         try:
             length = int(self.headers.get("Content-Length", "0"))
-            if not 0 < length <= 4096 or not self.headers.get("Content-Type", "").startswith("application/json"):
+            if not 0 < length <= 12288 or not self.headers.get("Content-Type", "").startswith("application/json"):
                 raise ValueError()
             body = json.loads(self.rfile.read(length))
             if not isinstance(body, dict):
@@ -193,6 +197,9 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, json.JSONDecodeError):
             return self.send_json(400, {"error": "JSON erforderlich"})
         with state.lock:
+            if self.path == "/gateway/api/wifi/scan" and body == {}:
+                state.scan_started = time.monotonic()
+                return self.send_json(202, {"accepted": True})
             if self.path == "/gateway/api/config":
                 return self.send_json(*state.save(body))
             if self.path == "/gateway/api/poll" and body == {}:

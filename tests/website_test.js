@@ -52,3 +52,10 @@ assert.equal(httpHelpers.transportPort(8080,true),8080);
 assert.equal(httpHelpers.protocolLabel({protocol:'http'}),'HTTP · GET /data.jsn');
 assert.equal(httpHelpers.loadLabel(2),'L1 aus · L2 ein · L3 aus');
 assert.equal(httpHelpers.loadLabel(null),'—');
+
+const routes=Array.from({length:32},(_,i)=>({id:'alphaess.'+i,enabled:i===0,topic:i===0?'test/value':''}));
+assert(validMqtt({...mqtt,routes}));
+assert(!validMqtt({...mqtt,routes:routes.map((r,i)=>i===1?{...r,enabled:true,topic:'test/value'}:r)}));
+assert(!validMqtt({...mqtt,routes:routes.map((r,i)=>i===0?{...r,topic:mqtt.status_base+'/quality'}:r)}));
+assert(!validMqtt({...mqtt,routes:routes.map(r=>({...r,enabled:false}))}));
+assert(validMqtt({...mqtt,enabled:false,routes:routes.map(r=>({...r,enabled:false}))}));

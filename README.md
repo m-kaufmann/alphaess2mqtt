@@ -1,7 +1,7 @@
 # AlphaESS2MQTT
 
 Eigenständiges ESP32-WLAN-Gateway für ausschließlich lesenden Zugriff auf
-AlphaESS und AC-THOR. Entwicklungsversion **0.1.1-dev**, noch keine
+AlphaESS und AC-THOR. Entwicklungsversion **0.1.2-dev**, noch keine
 Hardwarefreigabe und kein Firmwaredownload.
 
 ## Implementierter Entwicklungsstand
@@ -26,7 +26,7 @@ Hardwarefreigabe und kein Firmwaredownload.
   leistung, drei PV-Eingänge, PV-Meter, Gesamtenergiezähler und Statuscodes.
   Vorzeichen: Netz positiv bei Bezug, Batterie positiv beim Entladen.
 - MQTT-Ausgabe für Oxolon: konfigurierbarer Broker mit TLS/Zertifikatsprüfung,
-  Zugangsdaten, AlphaESS-Topicbasis, AC-THOR-JSON-Topic und Statusbasis.
+  Zugangsdaten, Auswahl und individuelle Zieltopics für jeden Messwert sowie Statusbasis.
   Standardmäßig deaktiviert. Kein MQTT-Abonnement und kein Steuerpfad.
 - Optionaler interner Modbus-Proxy für eine konfigurierte AC-THOR-IP, maximal
   zwei Clients und ausschließlich FC03. Eigene AlphaESS-Abfragen und Proxy
@@ -171,3 +171,17 @@ Ausgangspunkt: öffentlicher FRITZ2MQTT-Commit
 FRITZ-spezifische Geräte-/Stellpfade sind aus dem neuen Firmwarebaum entfernt.
 Die lokale ESPHome-HTTP-Komponente und die angepasste OTA-Policy behalten ihre
 Herkunft. [GPLv3](LICENSE), [Fremdkomponenten](THIRD_PARTY_NOTICES.md).
+
+## WLAN-Suche und Messwertauswahl
+
+Unter Einrichtung startet **WLANs suchen** eine asynchrone Netzsuche. Beide
+Profile bieten die gefundenen SSIDs mit Signalstärke und Schutzstatus an.
+Eine Auswahl verändert nur den Entwurf; SSIDs können weiterhin manuell
+eingetragen werden. Erst Speichern übernimmt das Profil und startet neu.
+
+MQTT bietet 21 AlphaESS-Felder, sechs AC-THOR-Felder, vier daraus abgeleitete
+Boiler-/Pufferwerte und den separat wählbaren Oxolon-JSON-Verbund. Jeder Eintrag
+hat Aktivierung und vollständiges Zieltopic. Der globale MQTT-Schalter bleibt
+standardmäßig aus. Alte Topicbasen werden bei Schema-5-Übernahme auf dieselben
+Zieltopics abgebildet; vorherige NVS-Datensätze bleiben als Rückweg erhalten.
+[Umfang und Prüfung](docs/wifi-routing-ui-2026-12-26.md).

@@ -96,7 +96,9 @@ void Gateway::mqtt_tick_() {
   const bool acthor_valid=field_fresh_(views_[1],1,now) && field_fresh_(views_[1],3,now);
   const auto wall=std::time(nullptr); std::tm local{}; char stamp[32]{};
   if (wall>=1700000000 && localtime_r(&wall,&local)) std::strftime(stamp,sizeof(stamp),"%Y-%m-%d %H:%M:%S",&local);
-  auto output=telemetry::messages(m,views_[0].values,alpha_valid,views_[1].values,acthor_valid,day_energy_,stamp);
+  uint32_t acthor_fields=0;
+  for(unsigned n=0;n<6;++n) if(field_fresh_(views_[1],n,now)) acthor_fields|=telemetry::bit(n);
+  auto output=telemetry::messages(m,views_[0].values,alpha_valid,views_[1].values,acthor_valid,day_energy_,stamp,acthor_fields);
   const auto quality=web::build_json([&](JsonObject r) {
     r["timestamp"]=stamp; r["acthor_valid"]=acthor_valid; r["day"]=day_energy_.day; r["day_complete"]=day_energy_.complete;
     r["boiler_energy_observed"]=day_energy_.boiler; r["puffer_energy_observed"]=day_energy_.puffer;

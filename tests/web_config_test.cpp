@@ -47,6 +47,6 @@ int main() {
   body.append(bytes, 1, 0, 2); body.append(bytes+1, 1, 1, 2);
   assert(body.take(2, result) && result == "{}");
   body.append(bytes, 1, 0, 2); body.append(bytes+1, 1, 0, 2); assert(!body.take(2, result));
-  body.append(bytes, 1, 0, 4097); assert(!body.take(4097, result));
+  body.append(bytes, 1, 0, HttpRequestBody::MAX_BYTES+1); assert(!body.take(HttpRequestBody::MAX_BYTES+1, result));
   std::cout << "Web configuration, password preservation, origin/token and bounded body tests passed\n";
 }
