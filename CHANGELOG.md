@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.1.6 — freigegebenes Blau-/Silberlayout
+
+Neue Palette, silbergraue Erfolgsstatuszeile mit grünem Häkchen und neutraler
+Vorschauhinweis. Eingebettetes SVG-Favicon und 180-px-Touchicon. Diagnose zeigt
+Gateway-/Geräte-/Proxyadressen und bestätigte Verbindungen mit grünen Häkchen;
+bei Abrufausfall werden diese sofort zurückgenommen. Alle Einstellungen,
+Messwertberechnungen und Proxy-/MQTT-Abläufe bleiben unverändert.
+
 ## 0.1.5 — AC-THOR-JSON wie HASS
 
 Oxolon-JSON enthält Zeitstempel, Boiler-/Pufferleistung in W und beide

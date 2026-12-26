@@ -13,26 +13,15 @@ spec.loader.exec_module(preview)
 class ProposalPage:
     def read_bytes(self):
         text = (HERE.parents[1] / 'components/alphaess_gateway/gateway.html').read_text()
-        text = text.replace('</style>', (HERE / 'preview.css').read_text() + '</style>')
-        text = text.replace('<title>AlphaESS2MQTT</title>', '<title>AlphaESS2MQTT · Blau / Silber</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><meta name="theme-color" content="#234F85">')
-        text = text.replace('<header><div><h1>', '<header><div class="brand"><img src="/apple-touch-icon.png" alt=""><div><h1>')
-        text = text.replace('</div></div><button class="primary" id="poll"', '</div></div></div><button class="primary" id="poll"')
-        text = text.replace('Vorschau · simulierte Daten. Änderungen betreffen ausschließlich diese Vorschau.', 'Designvorschlag Blau / Silber · Alle Daten sind simuliert. Keine Geräteverbindung.')
-        text = text.replace('<nav class="tabs"', '<div class="palette"><span><i style="background:#234F85"></i>Blau</span><span><i style="background:#EDF0F4"></i>Silber</span><span><i style="background:#FFFFFF"></i>Weiß</span><span><i style="background:#17613B"></i>Messwerte &amp; Erfolg</span></div><nav class="tabs"')
-        text = text.replace('<div class="panel"><h2>Geräteabfragen</h2>', '<div class="panel"><h2>Diagnosedaten</h2><dl id="diagnostic-details"></dl></div><div class="panel"><h2>Geräteabfragen</h2>')
-        start = text.index('function renderDiagnostics(){')
-        end = text.index('function renderFirmware(){', start)
-        text = text[:start] + (HERE / 'diagnostics.js').read_text() + '\n' + text[end:]
-        # A stale cached result must never keep showing a green check after API failure.
-        text = text.replace('state.online=false;if(state.firmware)', 'state.online=false;renderDiagnostics();if(state.firmware)')
         return text.encode()
 
 
 class Handler(preview.Handler):
     def do_GET(self):
         icons = {'/favicon.svg': ('favicon.svg', 'image/svg+xml'), '/apple-touch-icon.png': ('apple-touch-icon.png', 'image/png')}
-        if self.path in icons:
-            name, mime = icons[self.path]
+        path = self.path.removeprefix('/gateway')
+        if path in icons:
+            name, mime = icons[path]
             data = (HERE / name).read_bytes()
             self.send_response(200)
             self.send_header('Content-Type', mime)

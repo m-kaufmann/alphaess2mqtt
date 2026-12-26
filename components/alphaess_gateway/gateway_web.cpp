@@ -1,6 +1,7 @@
 #include "alphaess_gateway.h"
 #include "gateway_json.h"
 #include "gateway_page.h"
+#include "gateway_icons.h"
 #include "esphome/components/wifi/wifi_component.h"
 #include "esphome/core/application.h"
 #include "esphome/core/helpers.h"
@@ -297,7 +298,7 @@ bool Gateway::canHandle(AsyncWebServerRequest *request) const {
   char buffer[AsyncWebServerRequest::URL_BUF_SIZE];
   auto url = request->url_to(buffer);
   if (url == "/") return !request->hasParam("esphome");
-  return url == "/gateway" || url.starts_with("/gateway/");
+  return url == "/favicon.svg" || url == "/apple-touch-icon.png" || url == "/gateway" || url.starts_with("/gateway/");
 }
 
 void Gateway::serve_json_(AsyncWebServerRequest *request, int code, const std::string &body) {
@@ -327,6 +328,16 @@ void Gateway::handleRequest(AsyncWebServerRequest *request) {
     serve_json_(request, code, web::build_json([&](JsonObject r) { r["error"] = message; }));
   };
   if (request->method() == HTTP_GET) {
+    if (url == "/gateway/favicon.svg" || url == "/favicon.svg" ||
+        url == "/gateway/apple-touch-icon.png" || url == "/apple-touch-icon.png") {
+      const bool favicon = url == "/gateway/favicon.svg" || url == "/favicon.svg";
+      auto *response = request->beginResponse(200, favicon ? "image/svg+xml" : "image/png",
+          favicon ? GATEWAY_FAVICON : GATEWAY_TOUCH_ICON,
+          favicon ? sizeof(GATEWAY_FAVICON) : sizeof(GATEWAY_TOUCH_ICON));
+      response->addHeader("Cache-Control", "no-cache");
+      response->addHeader("X-Content-Type-Options", "nosniff");
+      request->send(response); return;
+    }
     if(url=="/gateway/api/wifi/scan") { serve_json_(request,200,scan_json_()); return; }
     if (url == "/" || url == "/gateway" || url == "/gateway/") {
       auto *response = request->beginResponse(200, "text/html; charset=utf-8",

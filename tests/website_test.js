@@ -115,3 +115,24 @@ assert.equal(defaultTopic('','acthor.power'),'');
 assert(validMqtt({...mqtt,acthor_base:'oxolon/L/28/acthor'}));
 assert(!validMqtt({...mqtt,acthor_base:'oxolon/#'}));
 console.log('Separate AlphaESS/AC-THOR defaults, trailing base slash, following defaults and preserved custom full topics passed');
+
+// Connection badges must reflect confirmed live states, including after API loss.
+const connectionCode=script.slice(script.indexOf('function connectionStatus('),script.indexOf('function renderFirmware('));
+const targets={};
+const fakeNode=(tag,text,cls)=>({tag,text,cls,children:[],append(...items){this.children.push(...items);},setAttribute(){}});
+const diagnosticContext={node:fakeNode,$:id=>targets[id]||(targets[id]=fakeNode('div')),empty:e=>{e.children=[];},rows(){},value,
+ state:{online:true,data:{wifi_connected:true,wifi_ssid:'Test',ip:'192.0.2.30',rssi:-40,ap_ssid:'Test-AP',device_id:'test',uptime_seconds:60,revision:1,
+ devices:[{name:'AlphaESS',host:'192.0.2.10',port:502,unit_id:85,configured:true,fresh:true,complete:true,successes:1,failures:0,message:'OK'},
+ {name:'AC-THOR',host:'192.0.2.20',port:80,protocol:'http',configured:true,fresh:true,complete:true,successes:1,failures:0,message:'OK'}],
+ proxy:{enabled:true,listening:true,clients:1,ip:'192.0.2.30',port:502,client_ip:'192.0.2.20',upstream_connections:1},mqtt:{enabled:false,connected:false},acthor_energy:{complete:false}}}};
+vm.createContext(diagnosticContext);vm.runInContext(connectionCode+'\nrenderDiagnostics();',diagnosticContext);
+const flatten=e=>[e,...e.children.flatMap(flatten)];
+assert.equal(flatten(targets.connections).filter(e=>e.cls==='connection-state ok').length,5);
+assert(flatten(targets.connections).some(e=>e.text==='192.0.2.30'));
+assert(flatten(targets.connections).some(e=>e.text==='Deaktiviert'));
+diagnosticContext.state.data.devices[0].complete=false;
+vm.runInContext('renderDiagnostics();',diagnosticContext);
+assert.equal(flatten(targets.connections).filter(e=>e.cls==='connection-state ok').length,4);
+diagnosticContext.state.online=false;vm.runInContext('renderDiagnostics();',diagnosticContext);
+assert.equal(flatten(targets.connections).filter(e=>e.cls==='connection-state ok').length,0);
+console.log('Diagnostic IPs and confirmed connection badges: ready, incomplete, disabled and offline states passed');

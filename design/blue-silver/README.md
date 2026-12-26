@@ -15,5 +15,5 @@ simuliert; keine Verbindung zu ESP, AlphaESS, AC-THOR, HASS oder MQTT.
 - Diagnose nennt Gateway-IP, Geräte-IP mit Port und aktiven Proxy-Endpunkt.
 - Grüne Häkchen nur bei bestätigtem Status; deaktiviert/wartend neutral, fehlende
   aktuelle Daten als Warnung. Keine Erfolgsmeldung allein wegen Konfiguration.
-- Farbfreigabe und Übernahme in die Gerätefirmware stehen noch aus. Keine neue
+- Freigegeben und ab Firmware 0.1.6 in die kanonische Website übernommen. Keine neue
   allgemeine Oxolon-Palette; nur ein Vorschlag für AlphaESS2MQTT.
