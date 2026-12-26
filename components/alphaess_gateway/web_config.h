@@ -19,12 +19,13 @@ struct Config {
   std::string name = "AlphaESS2MQTT";
   uint16_t poll_seconds = 5;
   bool wifi_configured = false;
+  bool acthor_http = true;
   uint8_t pv_meter_mode=0;
   Mqtt mqtt;
   Proxy proxy;
   std::array<Network, 2> wifi{};
   std::array<Endpoint, 2> endpoints{};
-  Config() { endpoints[0].unit = 85; }
+  Config() { endpoints[0].unit = 85; endpoints[1].port = 80; }
 };
 inline bool ipv4(const std::string &text) {
   unsigned groups = 0, number = 0, digits = 0;
@@ -109,6 +110,7 @@ inline std::string validate(const Config &config) {
   if (!proxy_error.empty()) return proxy_error;
   const auto mqtt_error=validate_mqtt(config.mqtt);
   if (!mqtt_error.empty()) return mqtt_error;
+  if (config.acthor_http && config.endpoints[1].via_proxy) return "AC-THOR HTTP benoetigt direkten lokalen Zugriff";
   if (config.pv_meter_mode>3) return "PV-Meter-Rolle ungueltig";
   if (config.name.empty() || config.name.find_first_not_of(' ') == std::string::npos || !clean_text(config.name, 64)) return "Gateway-Name ungueltig";
   if (config.poll_seconds < 5 || config.poll_seconds > 300) return "Abfrageintervall muss 5 bis 300 Sekunden betragen";

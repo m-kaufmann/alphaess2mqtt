@@ -5,6 +5,9 @@
 using namespace esphome::alphaess_gateway::web;
 int main() {
   Config config;
+  assert(config.acthor_http && config.endpoints[1].port==80);
+  config.endpoints[1].via_proxy=true; assert(!validate(config).empty());
+  config.endpoints[1].via_proxy=false;
   assert(validate(config).empty());
   for (const auto *ip : {"0.0.0.0", "192.0.2.10", "255.255.255.255"}) assert(ipv4(ip));
   for (const auto *ip : {"", "1.2.3", "1.2.3.4.", "01.2.3.4", "256.0.0.1", "127.0.0.1:502", "host", "1.2.3.-1"}) assert(!ipv4(ip));

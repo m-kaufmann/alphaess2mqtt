@@ -17,17 +17,17 @@ class Preview:
     def __init__(self):
         self.lock = threading.RLock()
         self.scenario = "ready"
-        self.config = {"schema": 3, "revision": 1, "name": "AlphaESS2MQTT Vorschau", "poll_seconds": 5,
+        self.config = {"schema": 4, "acthor_http": True, "revision": 1, "name": "AlphaESS2MQTT Vorschau", "poll_seconds": 5,
                        "wifi_configured": True, "wifi": [{"ssid": "Labor-WLAN", "password_set": True, "open": False},
                                                          {"ssid": "", "password_set": False, "open": False}],
                        "alphaess": {"host": "192.0.2.10", "port": 502, "unit_id": 85, "via_proxy": True},
-                       "acthor": {"host": "192.0.2.20", "port": 502, "unit_id": 1, "via_proxy": False}}
+                       "acthor": {"host": "192.0.2.20", "port": 80, "unit_id": 1, "via_proxy": False}}
         self.config["pv_meter_mode"] = 0
         self.config["proxy"] = dict(enabled=False, port=502, client_ip="")
         self.config["mqtt"] = dict(enabled=False, host="", port=8883, tls=True, username="", password_set=False,
                                    interval=30, boiler_relay=0, alpha_base="", acthor_topic="", status_base="")
         self.mqtt_password = ""
-        self.current = "0.1.0-dev"
+        self.current = "0.1.1-dev"
         self.latest = ""
         self.install_started = None
         self.restart_until = 0
@@ -51,7 +51,7 @@ class Preview:
                 values["house_power"] = 1100
                 values["pv_total_power"] = 1650
             endpoint = self.config[key]
-            devices.append(dict(endpoint, id=key, name=name, configured=configured, fresh=fresh,
+            devices.append(dict(endpoint, protocol="http" if key=="acthor" and self.config["acthor_http"] else "modbus", id=key, name=name, configured=configured, fresh=fresh,
                                 complete=fresh, quality={k: {"valid": fresh and v is not None, "age_seconds": 2 if fresh and v is not None else 245 if configured and v is not None else None} for k, v in values.items()}, connected=fresh, message="Lesezyklus erfolgreich" if fresh else "Nicht eingerichtet" if not configured else "Zeitbudget überschritten",
                                 attempts=420, successes=418, failures=2, duration_ms=24,
                                 age_seconds=2 if fresh else 245 if configured else None, exception=0,
@@ -93,7 +93,7 @@ class Preview:
         if body.get("revision") != self.config["revision"]:
             return 409, {"error": "Einrichtungsstand geändert; neu laden"}
         try:
-            if body["schema"] != 3 or not 5 <= body["poll_seconds"] <= 300 or not body["name"].strip():
+            if body["schema"] != 4 or not 5 <= body["poll_seconds"] <= 300 or not body["name"].strip():
                 raise ValueError()
             for key in ("alphaess", "acthor"):
                 endpoint = body[key]

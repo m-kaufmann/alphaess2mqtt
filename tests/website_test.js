@@ -41,3 +41,14 @@ assert(!validProxy({...proxyConfig,proxy:{...proxyConfig.proxy,port:80}}));
 assert(!validProxy({...proxyConfig,proxy:{...proxyConfig.proxy,client_ip:'192.0.2.10'}}));
 assert(validProxy({...proxyConfig,proxy:{...proxyConfig.proxy,enabled:false,client_ip:''}}));
 console.log('Website syntax, unknown/zero values, freshness, configuration and update confirmation tests passed');
+
+const httpHelpers=sandbox.module.exports;
+assert(httpHelpers.validActhor({...config,acthor_http:true}));
+assert(!httpHelpers.validActhor({...config,acthor_http:true,acthor:{...config.acthor,via_proxy:true}}));
+assert(!httpHelpers.validActhor({...config,acthor_http:'http'}));
+assert.equal(httpHelpers.transportPort(502,true),80);
+assert.equal(httpHelpers.transportPort(80,false),502);
+assert.equal(httpHelpers.transportPort(8080,true),8080);
+assert.equal(httpHelpers.protocolLabel({protocol:'http'}),'HTTP · GET /data.jsn');
+assert.equal(httpHelpers.loadLabel(2),'L1 aus · L2 ein · L3 aus');
+assert.equal(httpHelpers.loadLabel(null),'—');

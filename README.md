@@ -1,7 +1,7 @@
 # AlphaESS2MQTT
 
 Eigenständiges ESP32-WLAN-Gateway für ausschließlich lesenden Zugriff auf
-AlphaESS und AC-THOR. Entwicklungsversion **0.1.0-dev**, noch keine
+AlphaESS und AC-THOR. Entwicklungsversion **0.1.1-dev**, noch keine
 Hardwarefreigabe und kein Firmwaredownload.
 
 ## Implementierter Entwicklungsstand
@@ -11,14 +11,15 @@ Hardwarefreigabe und kein Firmwaredownload.
 - Vier Bereiche nach FritzGateway-Muster: Übersicht, Einrichtung, Diagnose
   und System/Firmware. Das bestehende FRITZ2MQTT bleibt unverändert.
 - Persistente Einrichtung mit zwei WLAN-Profilen, Gateway-Name,
-  Abfrageintervall und beiden Modbus-Endpunkten. Speichern kündigt einen
+  Abfrageintervall und beiden Geräte-Endpunkten. Speichern kündigt einen
   Gateway-Neustart an; Passwortfelder bleiben beim Zurücklesen leer.
 - Zwei unabhängig konfigurierte IPv4-Endpunkte mit Host, Port und Geräte-ID:
   direkter Modbus-TCP-Server oder externer Proxy, einschließlich HASS.
 - Zwei getrennte Lese-Worker. Netzwerkzugriffe blockieren die Hauptschleife
   nicht. Connect, Teilübertragungen und Antwortfragmente teilen sich pro Zyklus
   ein absolutes Drei-Sekunden-Zeitbudget.
-- Der Request-Erzeuger unterstützt ausschließlich Holding-Register-Lesen FC03.
+- AlphaESS und der Modbus-Leseweg unterstützen ausschließlich Holding-Register-Lesen FC03.
+  AC-THOR 9s kann zusätzlich per HTTP GET /data.jsn gelesen werden.
   Es gibt keine Geräte-Schreibbefehle und keinen steuernden MQTT-Eingang.
 - AC-THOR: Statuscode, Relais- und Lastzustand sowie Gesamtleistung und deren
   Solar-/Netzanteil. AlphaESS: Netzleistung, SoC, Batterie-/Wechselrichter-
@@ -44,9 +45,18 @@ Hardwarefreigabe und kein Firmwaredownload.
 Die Endpunkte sind im generischen Profil absichtlich **0.0.0.0** und damit
 deaktiviert. Es sind keine Standortdaten oder Zugangsdaten eingebaut.
 
+## AC-THOR per HTTP lesen
+
+Unter Einrichtung für AC-THOR das Leseprotokoll **HTTP · nur GET /data.jsn** und
+den lokalen HTTP-Port (normal 80) wählen. HASS kann seine Modbus-Verbindung
+weiter nutzen. AlphaESS-Endpunkt und WLAN-Profile bleiben unabhängig. Alte
+Konfigurationsdatensätze behalten Modbus bis zum ausdrücklichen Wechsel.
+Die neue Einrichtung schreibt Schema 4 mit erhaltenem v3/v2/v1-Rückweg.
+[Messfeldzuordnung, Grenzen und Prüfbericht](docs/acthor-http-2026-12-26.md).
+
 ## Website verwenden
 
-Nach späterer Erstinstallation: mit dem offenen Einrichtungs-WLAN
+Nach der Erstinstallation: mit dem offenen Einrichtungs-WLAN
 `AlphaESS2MQTT-<MAC-Endung>` verbinden und `http://192.168.4.1/` öffnen.
 Im Standort-WLAN ist die eigene Website unter der IP des ESP erreichbar;
 `/gateway/` führt zur gleichen Oberfläche. Alle Assets sind eingebaut.
@@ -137,9 +147,8 @@ python3 tools/check_partitions.py firmware/.esphome/build/alphaess2mqtt/partitio
 ```
 
 Die Hosttests benötigen C++17/Clang, Python 3 und Node.js. Sie verwenden ausschließlich simulierte Modbus-Server auf
-127.0.0.1. Sie verbinden sich weder mit Geräten noch mit einem MQTT-Broker.
-Reale Erstinstallation und Tests erfolgen später über USB auf einem separaten
-ESP32. Der aktuelle Stand enthält keinen Upload- oder Release-Automatismus.
+127.0.0.1 (Modbus und HTTP). Sie verbinden sich weder mit Geräten noch mit einem MQTT-Broker.
+Reale USB-Installationen und Tests benötigen einen separaten Geräteauftrag. Der aktuelle Stand enthält keinen Upload- oder Release-Automatismus.
 
 Website ohne ESP32 prüfen:
 

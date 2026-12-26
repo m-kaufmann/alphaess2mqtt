@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.1.1-dev — lesender AC-THOR-HTTP-Zugriff
+
+Wählbares HTTP GET /data.jsn für AC-THOR 9s mit festem Leseweg, begrenzten
+Antworten und absolutem Zeitbudget. Geprüfte JSON-Typen und Teilgültigkeit,
+Relais-/Ausgangstextformate, Protokollanzeige und Schema 4 mit altem Rückweg.
+AlphaESS bleibt unabhängig am externen HASS-Proxy; kein automatischer
+Proxywechsel und kein standardmäßig aktiviertes MQTT.
+
 ## 0.1.0-dev — interner lesender Modbus-Proxy
 
 Wählbarer ESP-Proxy mit konfigurierbarem Port und AC-THOR-IP, zwei begrenzten

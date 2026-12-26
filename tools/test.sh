@@ -15,7 +15,10 @@ flags=(-std=c++17 -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -
 "$task_build/proxy-test"
 "$cxx" "${flags[@]}" -pthread tests/proxy_probe.cpp -o "$task_build/proxy-probe"
 "$cxx" "${flags[@]}" tests/tcp_probe.cpp -o "$task_build/tcp-probe"
-ALPHAESS_PROXY_PROBE="$task_build/proxy-probe" ALPHAESS_TCP_PROBE="$task_build/tcp-probe" python3 -m unittest discover -s tests -p 'test_*.py' -v
+"$cxx" "${flags[@]}" tests/http_probe.cpp -o "$task_build/http-probe"
+ALPHAESS_HTTP_PROBE="$task_build/http-probe" ALPHAESS_PROXY_PROBE="$task_build/proxy-probe" ALPHAESS_TCP_PROBE="$task_build/tcp-probe" python3 -m unittest discover -s tests -p 'test_*.py' -v
 python3 -m py_compile components/alphaess_gateway/__init__.py tools/generate_page.py tools/preview_website.py
 python3 tools/generate_page.py --check
 node tests/website_test.js
+
+bash tools/test_http_json.sh --if-available

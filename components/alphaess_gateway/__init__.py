@@ -12,10 +12,10 @@ ns = cg.esphome_ns.namespace("alphaess_gateway")
 Gateway = ns.class_("Gateway", cg.PollingComponent)
 
 
-def endpoint_schema(unit, fields):
+def endpoint_schema(unit, fields, port=502):
     values = {
         cv.Optional("host", default="0.0.0.0"): cv.ipv4address,
-        cv.Optional("port", default=502): cv.port,
+        cv.Optional("port", default=port): cv.port,
         cv.Optional("unit_id", default=unit): cv.int_range(min=1, max=247),
         cv.Optional("connected"): binary_sensor.binary_sensor_schema(),
         cv.Optional("diagnostic"): text_sensor.text_sensor_schema(),
@@ -47,7 +47,7 @@ CONFIG_SCHEMA = cv.All(
         cv.GenerateID(): cv.declare_id(Gateway),
         cv.Optional("firmware_update"): cv.use_id(HttpRequestUpdate),
         cv.Optional("alphaess", default={}): endpoint_schema(85, ALPHA_FIELDS),
-        cv.Optional("acthor", default={}): endpoint_schema(1, ACTHOR_FIELDS),
+        cv.Optional("acthor", default={}): endpoint_schema(1, ACTHOR_FIELDS, 80),
     }).extend(cv.polling_component_schema("5s")),
     socket.consume_sockets(5, "alphaess_gateway"),
     socket.consume_sockets(1, "alphaess_proxy", socket.SocketType.TCP_LISTEN),

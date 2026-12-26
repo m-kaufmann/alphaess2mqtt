@@ -21,6 +21,7 @@
 #include "esphome/components/http_request/update/http_request_update.h"
 #endif
 #include "modbus_tcp.h"
+#include "acthor_http.h"
 #include "modbus_proxy.h"
 
 namespace esphome::alphaess_gateway {
@@ -50,6 +51,8 @@ class Gateway : public PollingComponent, public AsyncWebHandler {
     uint8_t exception = 0;
     uint32_t generation = 0;
     uint32_t duration_ms = 0;
+    unsigned http_status = 0;
+    const char *detail = nullptr;
   };
   struct Endpoint {
     std::string host = "0.0.0.0";
@@ -83,11 +86,13 @@ class Gateway : public PollingComponent, public AsyncWebHandler {
     uint32_t attempts = 0, successes = 0, failures = 0, last_ok_ms = 0, duration_ms = 0;
     bool have_values = false, connected = false;
     uint8_t exception = 0;
+    unsigned http_status = 0;
     std::string message = "Nicht eingerichtet";
   };
   std::array<DeviceView, 2> views_{};
   SemaphoreHandle_t web_mutex_ = nullptr;
   web::Config config_;
+  bool acthor_http_ = true;
   web::HttpRequestBody request_body_;
   AsyncWebServerRequest *body_request_ = nullptr;
   std::string csrf_, boot_message_;

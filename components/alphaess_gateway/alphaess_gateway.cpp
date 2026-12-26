@@ -1,4 +1,5 @@
 #include "alphaess_gateway.h"
+#include "acthor_json.h"
 #include <cmath>
 #include "esphome/components/wifi/wifi_component.h"
 #include "esphome/core/log.h"
@@ -95,6 +96,18 @@ void Gateway::worker_(unsigned index) {
         else { snapshot.state=result.state; snapshot.exception=result.exception; }
       }
       if (snapshot.valid==snapshot.attempted && snapshot.attempted) snapshot.state=modbus::TransportState::OK;
+    } else if (acthor_http_) {
+      snapshot.attempted=0x3f;
+      auto response=acthor::read_http(endpoint.host.c_str(),endpoint.port,deadline);
+      snapshot.state=response.state; snapshot.http_status=response.status;
+      if (response.state==modbus::TransportState::OK) {
+        const auto decoded=acthor::decode_http(response.body);
+        snapshot.valid=decoded.valid;
+        for (unsigned n=0;n<6;++n) snapshot.values[n]=decoded.values[n];
+        if (!decoded.identity) snapshot.detail="HTTP: ungueltiges JSON oder kein unterstuetzter AC-THOR 9s";
+        else if (!decoded.valid) snapshot.detail="HTTP: keine gueltigen Messwerte";
+      } else snapshot.detail=response.state==modbus::TransportState::TIMEOUT ? "HTTP: Zeitbudget ueberschritten" :
+          response.state==modbus::TransportState::CONNECT ? "HTTP: Verbindung fehlgeschlagen" : "HTTP: Antwortstatus oder Datenrahmen ungueltig";
     } else {
       const std::array<uint16_t,3> addresses{1002,1057,1082}, quantities{1,2,3};
       unsigned position=0;
@@ -136,7 +149,7 @@ bool Gateway::field_fresh_(const DeviceView &v, unsigned field, uint32_t now) co
 void Gateway::publish_(unsigned index, const Snapshot &snapshot) {
   xSemaphoreTake(web_mutex_,portMAX_DELAY);
   auto &v=views_[index];
-  ++v.attempts; v.duration_ms=snapshot.duration_ms; v.exception=snapshot.exception;
+  ++v.attempts; v.duration_ms=snapshot.duration_ms; v.exception=snapshot.exception; v.http_status=snapshot.http_status;
   v.valid&=~snapshot.attempted;
   const uint32_t now=millis();
   uint32_t accepted=snapshot.valid;
@@ -168,7 +181,7 @@ void Gateway::publish_(unsigned index, const Snapshot &snapshot) {
   if (accepted) { v.have_values=true; v.last_ok_ms=now; }
   const bool all=accepted==snapshot.attempted && accepted;
   if (all) ++v.successes; else ++v.failures;
-  v.message=all ? "Lesezyklus erfolgreich" : accepted ? "Teilweise gueltig; einzelne Register fehlen" : "Keine gueltigen Register im Lesezyklus";
+  v.message=all ? "Lesezyklus erfolgreich" : accepted ? "Teilweise gueltig; einzelne Messwerte fehlen" : snapshot.detail ? snapshot.detail : "Keine gueltigen Register im Lesezyklus";
   const auto values=v.values;
   uint32_t valid=0;
   for (unsigned n=0;n<(index==0 ? telemetry::COUNT : 6U);++n)
@@ -176,13 +189,13 @@ void Gateway::publish_(unsigned index, const Snapshot &snapshot) {
   xSemaphoreGive(web_mutex_);
   auto &endpoint=endpoints_[index];
   if (endpoint.connected) endpoint.connected->publish_state(v.connected);
-  if (endpoint.diagnostic) endpoint.diagnostic->publish_state(all ? "Lesezyklus erfolgreich" : "Einzelne oder alle Register ungueltig");
+  if (endpoint.diagnostic) endpoint.diagnostic->publish_state(v.message);
   for (unsigned n=0;n<(index==0 ? telemetry::COUNT : 6U);++n)
     if (endpoint.values[n]) endpoint.values[n]->publish_state(valid&telemetry::bit(n) ? values[n] : NAN);
 }
 
 void Gateway::dump_config() {
-  ESP_LOGCONFIG(TAG, "AlphaESS2MQTT: FC03-only, separate read workers, no device writes");
+  ESP_LOGCONFIG(TAG, "AlphaESS2MQTT: FC03 / AC-THOR HTTP GET, separate read workers, no device writes");
   ESP_LOGCONFIG(TAG, "External proxy supported through independent IPv4 endpoints");
 }
 }  // namespace esphome::alphaess_gateway

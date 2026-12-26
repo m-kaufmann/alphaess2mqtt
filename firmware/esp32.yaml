@@ -1,7 +1,7 @@
 # Generic development build. No site endpoints or credentials are embedded.
 substitutions:
   name: alphaess2mqtt
-  firmware_version: 0.1.0-dev
+  firmware_version: 0.1.1-dev
 esphome:
   name: ${name}
   name_add_mac_suffix: true
@@ -68,7 +68,7 @@ alphaess_gateway:
       name: AlphaESS Register 0x0022 roh
   acthor:
     host: 0.0.0.0
-    port: 502
+    port: 80
     unit_id: 1
     connected:
       name: AC-THOR Lesezyklus erfolgreich

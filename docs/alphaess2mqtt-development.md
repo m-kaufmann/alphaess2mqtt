@@ -90,3 +90,9 @@ Grundlage. [Umfang, Bedienung und Prüfgrenzen](website-2026-12-25.md).
 Das [anschließende Messwert-/MQTT-Paket](telemetry-mqtt-2026-12-25.md) ergänzt
 AlphaESS-Telemetrie und die Oxolon-Ausgabe. Der [anschließende interne
 Proxy](internal-proxy-2026-12-25.md) ist als nächste optionale Betriebsart ergänzt.
+
+## Lesender HTTP-Zugriff für AC-THOR 9s
+
+[HTTP-Adapter, Schema 4 und Prüfnachweise](acthor-http-2026-12-26.md) ergänzen
+den initialen Entwurf auf a81eb90. Externer AlphaESS-Proxy und bestehende HASS-
+Einbindung bleiben unabhängig. Ein USB-Upload benötigt einen eigenen Auftrag.
