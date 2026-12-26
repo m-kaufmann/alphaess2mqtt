@@ -1,0 +1,25 @@
+{
+  "project": "m-kaufmann.alphaess2mqtt",
+  "version": "0.1.3",
+  "profile": "esp32-4mb-v1",
+  "channel": "stable",
+  "source_commit": "335581fead0a1c5190f84642788436983fcfbcac",
+  "esphome": "2026.10.1",
+  "esp_idf": "5.5.6",
+  "app_bytes": 1131760,
+  "ota_slot_bytes": 1835008,
+  "nvs_offset": "0x390000",
+  "nvs_bytes": 458752,
+  "compiler": "xtensa-esp-elf/esp-14.2.0_20260121/xtensa-esp-elf/bin/xtensa-esp32-elf-gcc",
+  "dependencies_lock": "dependencies:\n  bblanchon/arduinojson:\n    component_hash: 5e6aff2bc5bc988b36c8e90c01e637495ee895ad3af93911860c21ec6da79b6a\n    dependencies: []\n    source:\n      registry_url: https://components.espressif.com/\n      type: service\n    version: 7.4.3\n  espressif/mdns:\n    component_hash: b5b30022c46302eab89c1d2e3b6fb5918a627563a7462f0ee284b22b9a934967\n    dependencies:\n    - name: idf\n      require: private\n      version: '>=5.0'\n    source:\n      registry_url: https://components.espressif.com/\n      type: service\n    version: 1.14.0\n  idf:\n    source:\n      type: idf\n    version: 5.5.6\ndirect_dependencies:\n- bblanchon/arduinojson\n- espressif/mdns\nmanifest_hash: 2eb9dab004f3723dab91ee6816397d77c1fe37e353eb1dac930cdc7b65c72d51\ntarget: esp32\nversion: 2.0.0\n",
+  "artifacts": {
+    "firmware.ota.bin": {
+      "bytes": 1131760,
+      "sha256": "8adc4d2b157bf6ec8f8aadbd1037aadf133dc58fe07da81ec82c01dc5c1a6c71"
+    },
+    "firmware.factory.bin": {
+      "bytes": 1197296,
+      "sha256": "9885fa99fdacb7b0470cbc3167e838bbd53646b4f598353ef3cd0d41d9008348"
+    }
+  }
+}
