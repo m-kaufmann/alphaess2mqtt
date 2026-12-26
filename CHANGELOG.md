@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.1.4-dev — Grund für gesperrtes Speichern anzeigen
+
+Bei ungespeicherten Änderungen steht der konkrete Sperrgrund bei der
+Speichern-Schaltfläche. Ungültige Status-Topicbasen mit abschließendem Slash,
+fehlende Messwerttopics, Broker und weitere Formularfehler werden erläutert.
+Keine automatische Änderung oder Speicherung von Eingaben.
+
 ## 0.1.3 — Stable-OTA-Angebot
 
 Veröffentlichung der WLAN-/MQTT-/Messwertanzeige für esp32-4mb-v1.

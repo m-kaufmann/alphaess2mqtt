@@ -91,3 +91,13 @@ assert.equal(reading('alphaess.grid_power',live,true,0).text,'-22 W');
 assert.match(reading('alphaess.grid_power',live,true,0).note,/Nicht aktuell/);
 assert.equal(reading('acthor.boiler_energy_today',null,true,0).text,'—');
 console.log('MQTT settings readings: zero/unknown/stale, units, per-field freshness, offline retention and derived energy states passed');
+
+const configError=sandbox.module.exports.configError;
+const saveConfig={...config,mqtt:{...mqtt,routes},wifi:[{ssid:'',password:'',open:false},{ssid:'',password:'',open:false}]};
+assert.equal(configError(saveConfig), '');
+assert.match(configError({...saveConfig,mqtt:{...saveConfig.mqtt,status_base:'oxolon/alphaesstest/'}}), /Status-Topicbasis.*Schrägstrich/);
+assert.equal(configError({...saveConfig,mqtt:{...saveConfig.mqtt,status_base:'oxolon/alphaesstest'}}),'');
+assert.match(configError({...saveConfig,mqtt:{...saveConfig.mqtt,routes:routes.map(r=>({...r,topic:''}))}}), /aktivierten Messwert.*Zieltopic/);
+assert.match(configError({...saveConfig,mqtt:{...saveConfig.mqtt,host:''}}), /Broker-Adresse/);
+assert.match(configError({...saveConfig,mqtt:{...saveConfig.mqtt,status_base:'oxolon/#'}}), /Status-Topicbasis.*Platzhalter/);
+console.log('Save validation reports trailing-slash status basis, missing topics and broker without discarding edits');
