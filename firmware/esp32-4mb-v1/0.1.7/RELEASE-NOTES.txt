@@ -1,0 +1,32 @@
+AlphaESS2MQTT 0.1.7 / ESP32 classic / 4 MiB / esp32-4mb-v1
+
+Freigegebener Stable-Stand: eigenes Register Messwerte & Topics mit AlphaESS-
+und AC-THOR-Unterregistern samt Topicbasen, blaue Messwerte und Erfolgshaken,
+optionales PV4, getrennte Leistungsrichtungen und sechs lokale Tagesenergien.
+
+Alle bestehenden Einstellungen, Zugangsdaten, vollständigen Topics und MQTT-
+Freigaben bleiben erhalten. Die 32 bisherigen Ausgaben werden anhand ihrer
+IDs migriert; alle elf neuen Ausgaben bleiben deaktiviert. Die bestehende
+MQTT-Gesamtfreigabe wird nicht verändert. NVS und Partitionen bleiben erhalten.
+Erst ausdrückliches Speichern in der Website schreibt eine neue Konfiguration.
+Keine Änderung an HASS, AC-THOR oder FritzGateway.
+
+Tageswerte sind lokal berechnet. Frühere App-/HASS-Werte werden nicht importiert.
+Unvollständige Tagesanteile bleiben gekennzeichnet. Native PV-/Batteriezähler:
+0.1 kWh, Netz: 0.01 kWh. Die Hausenergie ist eine Stichprobenintegration.
+Abweichungen zur App sind möglich; kein belegter lokaler Wallboxwert verfügbar.
+Details: docs/alphaess-app-values.md und docs/stable-0.1.7.md im Projekt.
+
+OTA ausschließlich durch den Benutzer: System / Firmware, Nach Updates suchen,
+Version 0.1.7 prüfen/bestätigen und selbst installieren. Die Veröffentlichung
+startet keine Installation. firmware.ota.bin ist die App, nicht die USB-Factorydatei.
+
+Stable manifest: https://m-kaufmann.github.io/alphaess2mqtt/firmware/esp32-4mb-v1/stable/manifest.json
+The legacy testing manifest offers exactly the same stable image for 0.1.x-dev.
+Previous version downloads remain available.
+
+Sources: this tagged project plus corresponding-sources.tar.gz contains the
+build's ESPHome sources, generated C++ sources, ESP-IDF and managed component
+sources and licenses. Build instructions: project/README.md and firmware/esp32.yaml.
+Use ghcr.io/esphome/esphome:2026.10.1 and esphome compile firmware/esp32.yaml.
+Dependency versions and compiler are pinned in build.json and dependencies.lock.
