@@ -1,13 +1,13 @@
 # Änderungen
 
-## 0.1.7-dev — Gerätereiter, blaue Messwerte und AlphaESS-Tagesenergien
+## 0.1.7 — Gerätereiter, blaue Messwerte und AlphaESS-Tagesenergien
 
 Eigenes Register Messwerte & Topics mit AlphaESS-/AC-THOR-Unterregistern und
 Topicbasen; getrennte Grundeinstellungen, gemeinsamer erhaltener Entwurf.
 Alle grünen Messwert-/Erfolgsfarben durch kontrastreiches Blau ersetzt.
 Optionales PV4, getrennte Leistungsrichtungen und sechs gekennzeichnete lokale
 Tagesenergien für MQTT; Schema 7 erhält alle bisherigen Ausgaben und schaltet
-neue Werte nicht automatisch ein. Kein Geräteupload und kein Stable-Release.
+neue Werte nicht automatisch ein. Stable-Freigabe für Benutzer-OTA; kein Geräteupload durch den Agenten.
 
 ## 0.1.6 — freigegebenes Blau-/Silberlayout
 

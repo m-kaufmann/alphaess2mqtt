@@ -126,3 +126,9 @@ HTTP-/TCP-/Proxytests und Website-Regressionsprüfungen bleiben erforderlich.
 
 Die abschließende PV4-Korrektur hält optionale Exceptions aus dem Befund eines
 ansonsten erfolgreichen Pflicht-Lesezyklus heraus; Build danach erneut erfolgreich.
+
+## Stable-Freigabe
+
+Der Benutzer hat anschließend die Veröffentlichung als Stable 0.1.7 freigegeben.
+Der [Releaseumfang](stable-0.1.7.md) erhält alle bisherigen Einstellungen und
+Ausgabefreigaben; neue Ausgaben bleiben deaktiviert. OTA führt der Benutzer selbst aus.
