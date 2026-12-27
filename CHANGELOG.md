@@ -6,7 +6,9 @@ Der Firmwaredownload verwendet einen eigenen HTTPS-Client mit 120 Sekunden
 Gesamtbudget. Die Manifestprüfung bleibt auf 15 Sekunden begrenzt. Damit wird
 ein laufender Binärdownload nicht mehr nach 15 Sekunden abgebrochen. TLS- und
 Prüfsummenprüfung, Rückfallschutz, Konfiguration und MQTT-Freigaben bleiben
-erhalten. USB-Installation auf ausdrücklichen Benutzerauftrag.
+erhalten. Große Konfigurationskopien im HTTP-Callback liegen auf dem Heap;
+eine Compilergrenze schützt den kleinen HTTP-Taskstack. USB-Installation auf
+ausdrücklichen Benutzerauftrag.
 
 ## 0.1.7 — Gerätereiter, blaue Messwerte und AlphaESS-Tagesenergien
 

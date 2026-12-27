@@ -49,7 +49,7 @@ TLS-Prüfung und automatische Updateprüfungen. Der tatsächliche generierte
 ESPHome-Code bestätigt getrennte Parent-Verbindungen, 15000/120000 ms, TLS
 auf beiden Clients und ausschließlich explizite Updateprüfungen.
 
-ESPHome 2026.10.1/ESP-IDF 5.5.6 gebaut: App 1154272 Byte, statisches DRAM
+ESPHome 2026.10.1/ESP-IDF 5.5.6 gebaut: Erster Kandidat: App 1154272 Byte, statisches DRAM
 51924 Byte. Beide OTA-Slots bleiben je 1835008 Byte groß; NVS bleibt bei
 0x390000 mit 448 KiB erhalten. Bootloader und Partitionstabelle stimmen
 bytegenau mit 0.1.6 überein. Daher schreibt der USB-Weg nur App0 und die
@@ -58,3 +58,20 @@ initiale OTA-Auswahl, ohne Bootloader, Partitionstabelle oder NVS zu ändern.
 Reale Erstabnahme, öffentliche Prüfsummen und CI-Ergebnis werden nach dem
 USB-Upload und der Veröffentlichung im PR sowie in lokalen Prüfmetadaten
 zugeordnet. Kein zusätzlicher OTA-Versuch ist Teil dieser USB-Abnahme.
+
+## In der USB-Abnahme gefundener HTTP-Stackfehler
+
+Der erste, unveröffentlichte 0.1.8-Build zeigte beim HTTP-Abruf einen
+Stacküberlauf im 4512-Byte-httpd-Task. `handleRequest` enthielt sowohl die
+GET-Konfigurationskopie als auch den POST-Kandidaten als lokale Config-Objekte.
+Mit der erweiterten Routenliste belasteten diese auch lesende Anfragen.
+Beide Snapshots liegen jetzt auf dem Heap; der HTTP-Callback wird zusätzlich
+mit einer verbindlichen GCC-Stackgrenze von 1024 Byte gebaut. Es wird keine
+Konfiguration gespeichert oder verändert. Der Kandidat wurde nicht als Stable
+veröffentlicht; USB- und Laufzeitprüfung werden mit der Korrektur wiederholt.
+
+Der zweite lokale Build mit Heap-Snapshots ist erfolgreich: App 1154112 Byte,
+DRAM weiterhin 51924 Byte. Die GCC-Grenze für `handleRequest` wird eingehalten.
+Die vollständigen 25 Hosttests, Website- und ArduinoJson-Migrationsprüfungen
+sind nach dieser Änderung erneut erfolgreich. Die USB-Abnahme bleibt vor
+der Veröffentlichung verbindlich.
