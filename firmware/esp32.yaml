@@ -1,7 +1,7 @@
 # Generic development build. No site endpoints or credentials are embedded.
 substitutions:
   name: alphaess2mqtt
-  firmware_version: 0.1.7
+  firmware_version: 0.1.8
 esphome:
   name: ${name}
   name_add_mac_suffix: true
@@ -33,12 +33,21 @@ time:
   - platform: sntp
     timezone: Europe/Berlin
 http_request:
-  verify_ssl: true
-  buffer_size_rx: 4096
-  timeout: 15s
+  - id: firmware_manifest_http
+    verify_ssl: true
+    buffer_size_rx: 4096
+    timeout: 15s
+  # The transport uses an absolute deadline, not an idle-read timeout.
+  # Keep the large binary download separate from the short manifest request.
+  - id: firmware_ota_http
+    verify_ssl: true
+    buffer_size_rx: 4096
+    timeout: 120s
 update:
   - platform: http_request
     id: gateway_firmware_update
+    http_request_id: firmware_manifest_http
+    ota_id: gateway_http_ota
     name: Gateway Firmware
     internal: true
     # Stable OTA channel; installation remains a separate explicit user action.
@@ -47,6 +56,8 @@ update:
 ota:
   - platform: esphome
   - platform: http_request
+    id: gateway_http_ota
+    http_request_id: firmware_ota_http
 external_components:
   - source:
       type: local

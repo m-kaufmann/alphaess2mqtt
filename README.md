@@ -1,9 +1,10 @@
 # AlphaESS2MQTT
 
 Eigenständiges ESP32-WLAN-Gateway für ausschließlich lesenden Zugriff auf
-AlphaESS und AC-THOR. Firmware **0.1.7**, Stable-Kanal für `esp32-4mb-v1`.
+AlphaESS und AC-THOR. Firmware **0.1.8**, Stable-Kanal für `esp32-4mb-v1`.
 [Geräte-/Topicregister und AlphaESS-App-Abgleich](docs/alphaess-app-values.md).
 [Stable 0.1.7: Einstellungen und MQTT-Ausgaben](docs/stable-0.1.7.md).
+[Stable 0.1.8: getrenntes OTA-Downloadbudget](docs/ota-download-budget-fix.md).
 
 ## Implementierter Entwicklungsstand
 
@@ -144,6 +145,7 @@ Mit ESPHome **2026.10.1**:
 bash tools/test.sh
 esphome config firmware/esp32.yaml
 esphome compile firmware/esp32.yaml
+python3 tools/check_ota_clients.py firmware/.esphome/build/alphaess2mqtt/src/main.cpp
 python3 tools/check_partitions.py firmware/.esphome/build/alphaess2mqtt/partitions.csv firmware/.esphome/build/alphaess2mqtt/build/alphaess2mqtt.bin
 ```
 

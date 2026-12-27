@@ -39,3 +39,22 @@ bleiben maßgeblich; keine zusätzlichen Testpublikationen.
 
 Stable wird erst mit geprüften Artefakten und CI veröffentlicht. Versionierte
 Downloads bleiben erhalten. Es wird nach dem USB-Upload kein OTA gestartet.
+
+## Lokale Prüfung vor USB
+
+ASan/UBSan-Hostsuite erfolgreich: 25 Python-Transport-/Proxy-/Codegenerator-
+prüfungen, Website und tatsächlicher ArduinoJson-v6/v7-Routenparser. Drei neue
+Regressionsprüfungen erkennen gemeinsame/zu kurze OTA-Clients, ausgeschaltete
+TLS-Prüfung und automatische Updateprüfungen. Der tatsächliche generierte
+ESPHome-Code bestätigt getrennte Parent-Verbindungen, 15000/120000 ms, TLS
+auf beiden Clients und ausschließlich explizite Updateprüfungen.
+
+ESPHome 2026.10.1/ESP-IDF 5.5.6 gebaut: App 1154272 Byte, statisches DRAM
+51924 Byte. Beide OTA-Slots bleiben je 1835008 Byte groß; NVS bleibt bei
+0x390000 mit 448 KiB erhalten. Bootloader und Partitionstabelle stimmen
+bytegenau mit 0.1.6 überein. Daher schreibt der USB-Weg nur App0 und die
+initiale OTA-Auswahl, ohne Bootloader, Partitionstabelle oder NVS zu ändern.
+
+Reale Erstabnahme, öffentliche Prüfsummen und CI-Ergebnis werden nach dem
+USB-Upload und der Veröffentlichung im PR sowie in lokalen Prüfmetadaten
+zugeordnet. Kein zusätzlicher OTA-Versuch ist Teil dieser USB-Abnahme.

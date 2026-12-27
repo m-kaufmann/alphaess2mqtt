@@ -34,5 +34,6 @@ jobs:
       - run: esphome config firmware/esp32.yaml
       - run: esphome config firmware/esp32-test.yaml
       - run: esphome compile firmware/esp32.yaml
+      - run: python tools/check_ota_clients.py firmware/.esphome/build/alphaess2mqtt/src/main.cpp
       - run: python tools/check_partitions.py firmware/.esphome/build/alphaess2mqtt/partitions.csv firmware/.esphome/build/alphaess2mqtt/build/alphaess2mqtt.bin
       - run: bash tools/test_http_json.sh
