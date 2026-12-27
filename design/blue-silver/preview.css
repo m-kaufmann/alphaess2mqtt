@@ -14,14 +14,14 @@ input[type=checkbox]{accent-color:#234F85}
 a{color:#234F85}
 .status{background:#E4E9EF;border-left-color:#A7B5C5}
 .status.ok{background:#E4E9EF;border-left-color:#A7B5C5}
-.status.ok:before{content:'✓';color:#17613B;font-weight:750;margin-right:9px}
+.status.ok:before{content:'✓';color:#1E5790;font-weight:750;margin-right:9px}
 .preview{background:transparent;border:0;padding:0;margin:12px 0 0;font-size:13px;color:#607A84}
 .brand{display:flex;align-items:center;gap:12px}
 .brand img{width:46px;height:46px;flex-shrink:0}
 .connection-state{display:inline-flex;align-items:center;gap:9px;font-weight:650}
 .connection-state .symbol{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;flex:0 0 22px;border-radius:50%;font-size:18px;line-height:1}
-.connection-state.ok{color:#17613B}
-.connection-state.ok .symbol{background:#DDF2E5}
+.connection-state.ok{color:#1E5790}
+.connection-state.ok .symbol{background:#E6EFF9}
 .connection-state.neutral .symbol{background:#EDF0F4;color:#607A84}
 .connection-state.warning{color:#8B5B0D}
 .connection-state.warning .symbol{background:#FFF2D8}

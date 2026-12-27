@@ -32,3 +32,13 @@ bestehender Topics/Konfiguration. UI mit Maus/Tastatur und schmaler Ansicht,
 Unterregister, ungespeicherte Eingaben und Kontrast prüfen. Firmware bauen.
 Kein Geräteupload, keine HASS-/AC-THOR-/Brokeränderung, kein MQTT-Publish.
 Stable wird ohne weiteren Veröffentlichungsauftrag nicht verändert.
+
+## Teilstand: Register und Palette
+
+Neues Hauptregister mit getrennten AlphaESS-/AC-THOR-Unterregistern. Dort liegen
+Verbindung, Topicbasis und Ausgaben; AlphaESS zusätzlich PV-Meterrolle und Proxy,
+AC-THOR die Relaiszuordnung. Allgemeiner MQTT-Broker bleibt in Einrichtung.
+Ein gemeinsames Formular erhält alle Entwürfe. Browserprüfung: isolierte
+Registerauswahl, individuelles Zieltopic trotz Basisänderung erhalten, gemeinsames
+Speichern aktiv, kein horizontaler Seitenüberlauf; berechnete Messwertfarbe
+rgb(30,87,144) = #1E5790. JavaScript-Regressionsprüfungen erfolgreich.
