@@ -31,10 +31,10 @@ inline bool timestamp(const std::string &text) {
 inline std::vector<Message> messages(const web::Mqtt &config,
     const std::array<double,COUNT> &alpha, uint32_t valid,
     const std::array<double,COUNT> &acthor, bool acthor_valid,
-    const DayEnergy &energy, const std::string &stamp, uint32_t acthor_fields=0) {
+    const DayEnergy &energy, const std::string &stamp, uint32_t acthor_fields=0, uint32_t alpha_day=0) {
   std::vector<Message> result;
   if (!config.enabled) return result;
-  if (!config.routes_configured && !config.alpha_base.empty()) for (unsigned n=0;n<COUNT;++n) {
+  if (!config.routes_configured && !config.alpha_base.empty()) for (unsigned n=0;n<LEGACY_ALPHA_COUNT;++n) {
     if (!(valid&bit(n))) continue;
     const auto value=number(alpha[n]);
     if (!value.empty()) result.push_back({config.alpha_base+"/"+NAMES[n],value});
@@ -56,7 +56,7 @@ inline std::vector<Message> messages(const web::Mqtt &config,
     const auto route=web::effective_route(config,n);
     if(!route.enabled || route.topic.empty()) continue;
     double value=0; bool good=false;
-    if(n<COUNT) { good=valid&bit(n); value=alpha[n]; }
+    if(n<COUNT) { good=(valid&bit(n)) && (n<PV_TODAY || (date && alpha_day==date)); value=alpha[n]; }
     else {
       const unsigned field=n-COUNT;
       if(field<6) { good=acthor_fields&bit(field); value=acthor[field]; }

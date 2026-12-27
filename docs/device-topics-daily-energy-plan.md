@@ -42,3 +42,10 @@ Ein gemeinsames Formular erhält alle Entwürfe. Browserprüfung: isolierte
 Registerauswahl, individuelles Zieltopic trotz Basisänderung erhalten, gemeinsames
 Speichern aktiv, kein horizontaler Seitenüberlauf; berechnete Messwertfarbe
 rgb(30,87,144) = #1E5790. JavaScript-Regressionsprüfungen erfolgreich.
+
+## Abschluss des Entwicklungsstands
+
+Implementierung, Verfügbarkeitsgrenzen und alle lokalen Prüfungen sind in
+[AlphaESS-App-Abgleich](alphaess-app-values.md) dokumentiert. Entwicklungsfassung
+0.1.7-dev gebaut; Stable bleibt 0.1.6. Kein Upload und keine produktive
+Konfigurationsänderung. Die erste reale PV4-/Tagesenergieabnahme bleibt offen.

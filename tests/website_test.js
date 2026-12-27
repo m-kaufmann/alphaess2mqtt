@@ -53,7 +53,7 @@ assert.equal(httpHelpers.protocolLabel({protocol:'http'}),'HTTP · GET /data.jsn
 assert.equal(httpHelpers.loadLabel(2),'L1 aus · L2 ein · L3 aus');
 assert.equal(httpHelpers.loadLabel(null),'—');
 
-const routes=Array.from({length:32},(_,i)=>({id:'alphaess.'+i,enabled:i===0,topic:i===0?'test/value':''}));
+const routes=Array.from({length:43},(_,i)=>({id:'alphaess.'+i,enabled:i===0,topic:i===0?'test/value':''}));
 assert(validMqtt({...mqtt,routes}));
 assert(!validMqtt({...mqtt,routes:routes.map((r,i)=>i===1?{...r,enabled:true,topic:'test/value'}:r)}));
 assert(!validMqtt({...mqtt,routes:routes.map((r,i)=>i===0?{...r,topic:mqtt.status_base+'/quality'}:r)}));
@@ -136,3 +136,14 @@ assert.equal(flatten(targets.connections).filter(e=>e.cls==='connection-state ok
 diagnosticContext.state.online=false;vm.runInContext('renderDiagnostics();',diagnosticContext);
 assert.equal(flatten(targets.connections).filter(e=>e.cls==='connection-state ok').length,0);
 console.log('Diagnostic IPs and confirmed connection badges: ready, incomplete, disabled and offline states passed');
+
+live.alphaess_energy={day:20261227};
+live.devices[0].values.grid_import_energy_today=0;
+live.devices[0].quality.grid_import_energy_today={valid:true,age_seconds:2,day_complete:false,method:'counter_delta'};
+assert.equal(reading('alphaess.grid_import_energy_today',live,true,0).text,'0 kWh');
+assert.match(reading('alphaess.grid_import_energy_today',live,true,0).note,/unvollständiger Tagesanteil/);
+live.devices[0].quality.grid_import_energy_today.day_complete=true;
+assert.match(reading('alphaess.grid_import_energy_today',live,true,0).note,/seit Tagesbeginn/);
+assert.equal(reading('alphaess.grid_import_energy_today',live,false,0).valid,false);
+assert(!/#17613b|#ddf2e5|#3fa66b/i.test(html));
+console.log('AlphaESS day energy units/completeness/offline state and removal of green app styles passed');

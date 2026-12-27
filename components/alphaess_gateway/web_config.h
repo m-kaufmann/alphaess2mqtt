@@ -15,6 +15,11 @@ inline std::string route_id(unsigned n) {
   constexpr const char *names[]={"status_code","relay_state","load_state","power","solar_share","grid_share","boiler_power","puffer_power","boiler_energy_today","puffer_energy_today","oxolon_json"};
   return std::string("acthor.")+names[n-telemetry::COUNT];
 }
+constexpr unsigned LEGACY_ROUTE_COUNT=telemetry::LEGACY_ALPHA_COUNT+11;
+inline unsigned route_count(unsigned schema) { return schema>=7 ? ROUTE_COUNT : LEGACY_ROUTE_COUNT; }
+inline unsigned route_index(unsigned position,unsigned schema) {
+  return schema>=7 || position<telemetry::LEGACY_ALPHA_COUNT ? position : telemetry::COUNT+position-telemetry::LEGACY_ALPHA_COUNT;
+}
 struct Mqtt {
   bool routes_configured=false;
   std::array<Route,ROUTE_COUNT> routes{};
@@ -84,7 +89,7 @@ inline std::string normalize_base(std::string value) {
 }
 inline Route effective_route(const Mqtt &m,unsigned n) {
   if(m.routes_configured) return m.routes[n];
-  if(n<telemetry::COUNT && !m.alpha_base.empty()) return {true,m.alpha_base+"/"+telemetry::NAMES[n]};
+  if(n<telemetry::LEGACY_ALPHA_COUNT && !m.alpha_base.empty()) return {true,m.alpha_base+"/"+telemetry::NAMES[n]};
   if(n==ROUTE_COUNT-1 && !m.acthor_topic.empty()) return {true,m.acthor_topic};
   return {};
 }

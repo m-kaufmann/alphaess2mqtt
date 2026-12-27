@@ -11,6 +11,8 @@ flags=(-std=c++17 -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -
 "$task_build/web-config-test"
 "$cxx" "${flags[@]}" tests/telemetry_test.cpp -o "$task_build/telemetry-test"
 "$task_build/telemetry-test"
+"$cxx" "${flags[@]}" tests/alpha_day_energy_test.cpp -o "$task_build/alpha-day-test"
+"$task_build/alpha-day-test"
 "$cxx" "${flags[@]}" tests/proxy_test.cpp -o "$task_build/proxy-test"
 "$task_build/proxy-test"
 "$cxx" "${flags[@]}" -pthread tests/proxy_probe.cpp -o "$task_build/proxy-probe"
