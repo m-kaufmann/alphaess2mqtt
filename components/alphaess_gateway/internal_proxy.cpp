@@ -40,7 +40,7 @@ void Gateway::alpha_proxy_() {
       const auto result=server->read_internal({0,endpoint.unit,group.address,group.quantity},
           std::min(deadline,modbus::monotonic_ms()+1000U),gate);
       if (result.state==modbus::TransportState::OK) snapshot.valid|=telemetry::decode(group,result.words.data(),snapshot.values);
-      else { snapshot.state=result.state; snapshot.exception=result.exception; }
+      else if(!group.optional) { snapshot.state=result.state; snapshot.exception=result.exception; }
     }
     if (pending && (groups==telemetry::GROUPS.size() || modbus::monotonic_ms()>=deadline)) {
       if (snapshot.required && (snapshot.valid&snapshot.required)==snapshot.required) snapshot.state=modbus::TransportState::OK;

@@ -94,7 +94,7 @@ void Gateway::worker_(unsigned index) {
         const auto result=modbus::read_holding(endpoint.host.c_str(),endpoint.port,
             {++transaction,endpoint.unit,group.address,group.quantity},std::min(deadline,modbus::monotonic_ms()+1000U));
         if (result.state==modbus::TransportState::OK) snapshot.valid|=telemetry::decode(group,result.words.data(),snapshot.values);
-        else { snapshot.state=result.state; snapshot.exception=result.exception; }
+        else if(!group.optional) { snapshot.state=result.state; snapshot.exception=result.exception; }
       }
       if ((snapshot.valid&snapshot.required)==snapshot.required && snapshot.required) snapshot.state=modbus::TransportState::OK;
     } else if (acthor_http_) {

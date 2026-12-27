@@ -120,6 +120,9 @@ HTTP-/TCP-/Proxytests und Website-Regressionsprüfungen bleiben erforderlich.
   abgeleiteter Summen ein; reine Netz-/Batterierichtungen hängen nur von ihrer
   jeweiligen Quelle ab.
 - Endgültiger Build mit ESPHome 2026.10.1/ESP-IDF 5.5.6 und Partitionsprüfung
-  erfolgreich: App 1154096 Byte, zwei OTA-Slots je 1835008 Byte, NVS erhalten,
+  erfolgreich: App 1154128 Byte, zwei OTA-Slots je 1835008 Byte, NVS erhalten,
   statisches DRAM 51876 Byte. Keine reale neue PV4-/Tagesenergie-/MQTT-Abnahme
   bis zur späteren Benutzerinstallation.
+
+Die abschließende PV4-Korrektur hält optionale Exceptions aus dem Befund eines
+ansonsten erfolgreichen Pflicht-Lesezyklus heraus; Build danach erneut erfolgreich.
