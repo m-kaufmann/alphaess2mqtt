@@ -1,0 +1,40 @@
+AlphaESS2MQTT 0.1.8 / ESP32 classic / 4 MiB / esp32-4mb-v1
+
+OTA-Korrektur: Der Binärdownload verwendet einen eigenen HTTPS-Client mit
+120 Sekunden Gesamtbudget. Die Manifestprüfung bleibt auf 15 Sekunden begrenzt.
+Der vorherige Fehler brach Downloads auch bei laufendem Datentransfer nach
+15 Sekunden ab. Beide Clients behalten TLS-Zertifikatsprüfung, MD5-Prüfung
+und explizite Benutzerinstallation; automatisches Update bleibt ausgeschaltet.
+
+Große HTTP-Konfigurationssnapshots liegen auf dem Heap; der Callback wird
+mit einer verbindlichen Compiler-Stackgrenze gebaut. Dies behebt den bei
+der USB-Abnahme gefundenen Stacküberlauf der erweiterten Routenliste.
+
+Alle Funktionen von 0.1.7 bleiben enthalten: Geräte-/Topicregister, optionale
+PV4-Abfrage, positive Richtungsleistungen und gekennzeichnete Tagesenergien.
+Alle bisherigen Einstellungen, vollständigen Topics und MQTT-Freigaben bleiben
+erhalten. Die 32 bisherigen Routen werden anhand ihrer IDs migriert, alle elf
+neuen Ausgaben bleiben deaktiviert. NVS und Partitionen bleiben erhalten.
+Erst ausdrückliches Speichern in der Website schreibt eine neue Konfiguration.
+Keine Änderung an HASS, AC-THOR oder FritzGateway.
+
+USB-Reparatur auf ausdrücklichen Benutzerauftrag; nur App0 und OTA-Auswahl,
+kein Löschen des gesamten Flashs oder Schreiben in NVS. Für bestehende 0.1.6
+sitzt die 15-Sekunden-Grenze bereits im laufenden Downloadclient: ein unter
+0.1.6 erneut langsamer OTA-Download kann daher weiterhin scheitern, bis die
+korrigierte Firmware per USB oder durch einen ausreichend schnellen Download
+installiert wurde. Der Fix allein auf dem Downloadserver ändert 0.1.6 nicht.
+
+OTA über System / Firmware: selbst nach Updates suchen, Version 0.1.8
+bestätigen und installieren. Die Veröffentlichung startet keine Installation.
+firmware.ota.bin ist die App, nicht die USB-Factorydatei.
+
+Stable manifest: https://m-kaufmann.github.io/alphaess2mqtt/firmware/esp32-4mb-v1/stable/manifest.json
+The legacy testing manifest offers exactly the same stable image.
+Previous version downloads remain available.
+
+Sources: this tagged project plus corresponding-sources.tar.gz contains
+ESPHome 2026.10.1, generated C++, ESP-IDF 5.5.6, managed component sources
+and licenses. Build instructions: project/README.md and firmware/esp32.yaml.
+Use ghcr.io/esphome/esphome:2026.10.1 and esphome compile firmware/esp32.yaml.
+Dependency versions and compiler are pinned in build.json and dependencies.lock.
