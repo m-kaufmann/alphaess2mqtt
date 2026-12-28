@@ -25,7 +25,7 @@ constexpr std::array<const char *, COUNT> NAMES{
 static_assert(COUNT<=32,"Telemetry validity mask exhausted");
 constexpr unsigned LEGACY_ALPHA_COUNT=21;
 constexpr std::array<unsigned,6> DAY_FIELDS{PV_TODAY,IMPORT_TODAY,EXPORT_TODAY,CHARGE_TODAY,DISCHARGE_TODAY,HOUSE_TODAY};
-constexpr std::array<unsigned,6> DAY_INPUTS{SYSTEM_PV_KWH,IMPORT_KWH,EXPORT_KWH,CHARGE_KWH,DISCHARGE_KWH,HOUSE};
+constexpr std::array<unsigned,5> DAY_INPUTS{SYSTEM_PV_KWH,IMPORT_KWH,EXPORT_KWH,CHARGE_KWH,DISCHARGE_KWH};
 enum class Type { U16, I16, U32, I32 };
 struct Register { Field field; uint16_t address; Type type; double scale, minimum, maximum; };
 constexpr std::array<Register, 19> REGISTERS{{
@@ -37,7 +37,7 @@ constexpr std::array<Register, 19> REGISTERS{{
   {PV1,0x41f,Type::U32,1,0,100000}, {PV2,0x423,Type::U32,1,0,100000},
   {PV3,0x427,Type::U32,1,0,100000}, {PV_METER,0xa1,Type::I32,1,-1000000,1000000},
   {INV_PV_KWH,0x43e,Type::U32,.1,0,429496729.4}, {INV_MODE,0x440,Type::U16,1,0,65534},
-  {PV4,0x42b,Type::U32,1,0,100000}, {SYSTEM_PV_KWH,0x8d2,Type::U32,.1,0,429496729.4}, {SYSTEM_FAULT,0x8d4,Type::U32,1,0,4294967295.0}
+  {PV4,0x42b,Type::U32,1,0,100000}, {SYSTEM_PV_KWH,0x8d2,Type::U32,.01,0,42949672.94}, {SYSTEM_FAULT,0x8d4,Type::U32,1,0,4294967295.0}
 }};
 struct Group { uint16_t address, quantity; bool optional=false; };
 constexpr std::array<Group, 12> GROUPS{{{0x21,2},{0x102,2},{0x120,7},{0x41f,2},{0x423,2},
@@ -74,7 +74,7 @@ inline uint32_t derived_inputs(unsigned field,uint8_t meter_mode,bool pv4) {
   const uint32_t external=meter_mode>=2 ? bit(PV_METER) : 0U;
   if(field==PV_DC) return dc;
   if(field==PV_TOTAL) return dc|external;
-  if(field==HOUSE) return bit(GRID)|bit(INV_POWER)|external;
+  if(field==HOUSE) return dc|bit(GRID)|bit(BAT_POWER)|external;
   if(field==GRID_IMPORT_POWER || field==GRID_EXPORT_POWER) return bit(GRID);
   if(field==BAT_CHARGE_POWER || field==BAT_DISCHARGE_POWER) return bit(BAT_POWER);
   return 0;
@@ -86,8 +86,10 @@ inline uint32_t derive(std::array<double, COUNT> &v, uint32_t valid, uint8_t met
   const bool meter_ok=meter_mode==1 || ((meter_mode==2 || meter_mode==3) && (valid&bit(PV_METER)));
   const double external=meter_mode==1 ? 0 : v[PV_METER]*(meter_mode==3 ? -1 : 1);
   if (meter_ok && (valid&bit(PV_DC))) { v[PV_TOTAL]=v[PV_DC]+external; if (v[PV_TOTAL]>=0) valid|=bit(PV_TOTAL); }
-  if (meter_ok && (valid&(bit(GRID)|bit(INV_POWER)))==(bit(GRID)|bit(INV_POWER))) {
-    v[HOUSE]=v[GRID]+v[INV_POWER]+external;
+  if (meter_ok && (valid&(bit(GRID)|bit(BAT_POWER)|bit(PV_DC)))==(bit(GRID)|bit(BAT_POWER)|bit(PV_DC))) {
+    // Same flow boundary as the app: PV + grid import + battery discharge.
+    // The inverter register remains a separate diagnostic, never an offset.
+    v[HOUSE]=v[GRID]+v[PV_DC]+v[BAT_POWER]+external;
     if (v[HOUSE]>=0 && v[HOUSE]<=1000000) valid|=bit(HOUSE);
   }
   if (valid&bit(GRID)) {

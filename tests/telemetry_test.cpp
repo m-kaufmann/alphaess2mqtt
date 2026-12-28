@@ -19,15 +19,22 @@ int main() {
   uint16_t battery[]{0,12345,0,23456,0,286,0xfc18};
   valid=decode({0x120,7},battery,values);
   assert(values[BAT_POWER]==-1000 && near(values[CHARGE_KWH],1234.5) && near(values[DISCHARGE_KWH],2345.6));
+  // G3 system-PV is 0.01 kWh/bit; battery discharge/charge retain 0.1.
+  uint16_t system_pv[]{0,420,0,0};
+  decode({0x8d2,4},system_pv,values); assert(near(values[SYSTEM_PV_KWH],4.2));
+  uint16_t inverter_pv[]{0,42};
+  decode({0x43e,2},inverter_pv,values); assert(near(values[INV_PV_KWH],4.2));
+  uint16_t bat_daily[]{0,15,0,21,0,0,0};
+  decode({0x120,7},bat_daily,values); assert(near(values[CHARGE_KWH],1.5) && near(values[DISCHARGE_KWH],2.1));
   uint16_t counter[]{1,0,0,100};
   decode({0x10,4},counter,values);
   assert(near(values[EXPORT_KWH],655.36) && values[IMPORT_KWH]==1);
   counter[0]=counter[1]=0xffff; valid=decode({0x10,4},counter,values); assert(!(valid&bit(EXPORT_KWH)));
-  values[GRID]=-1000; values[INV_POWER]=1500; values[PV1]=1000; values[PV2]=2000; values[PV3]=0; values[PV_METER]=400;
-  valid=bit(GRID)|bit(INV_POWER)|bit(PV1)|bit(PV2)|bit(PV3)|bit(PV_METER);
+  values[GRID]=-1000; values[INV_POWER]=1500; values[PV1]=1000; values[PV2]=2000; values[PV3]=0; values[PV_METER]=400; values[BAT_POWER]=0;
+  valid=bit(GRID)|bit(INV_POWER)|bit(PV1)|bit(PV2)|bit(PV3)|bit(PV_METER)|bit(BAT_POWER);
   auto derived=derive(values,valid,0); assert((derived&bit(PV_DC)) && !(derived&bit(HOUSE)) && !(derived&bit(PV_TOTAL)));
-  derived=derive(values,valid,2); assert(values[HOUSE]==900 && values[PV_TOTAL]==3400 && (derived&bit(HOUSE)));
-  derived=derive(values,valid,3); assert(values[HOUSE]==100 && values[PV_TOTAL]==2600 && (derived&bit(HOUSE)));
+  derived=derive(values,valid,2); assert(values[HOUSE]==2400 && values[PV_TOTAL]==3400 && (derived&bit(HOUSE)));
+  derived=derive(values,valid,3); assert(values[HOUSE]==1600 && values[PV_TOTAL]==2600 && (derived&bit(HOUSE)));
   derived=derive(values,valid&~bit(PV2),2); assert(!(derived&bit(PV_DC)) && !(derived&bit(PV_TOTAL)));
   DayEnergy energy;
   energy.observe(1000,100000,20261225,43200,3600,0,0,true,13000);

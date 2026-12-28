@@ -1,10 +1,11 @@
 # AlphaESS2MQTT
 
 Eigenständiges ESP32-WLAN-Gateway für ausschließlich lesenden Zugriff auf
-AlphaESS und AC-THOR. Firmware **0.1.8**, Stable-Kanal für `esp32-4mb-v1`.
+AlphaESS und AC-THOR. Firmware **0.1.9**, Stable-Kanal für `esp32-4mb-v1`.
 [Geräte-/Topicregister und AlphaESS-App-Abgleich](docs/alphaess-app-values.md).
 [Stable 0.1.7: Einstellungen und MQTT-Ausgaben](docs/stable-0.1.7.md).
 [Stable 0.1.8: getrenntes OTA-Downloadbudget](docs/ota-download-budget-fix.md).
+[Stable 0.1.9: PV-Skalierung und Hausbilanz](docs/energy-scaling-house-0.1.9.md).
 
 ## Implementierter Entwicklungsstand
 
