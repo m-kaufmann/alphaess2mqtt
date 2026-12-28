@@ -1,0 +1,43 @@
+AlphaESS2MQTT 0.1.9 / ESP32 classic / 4 MiB / esp32-4mb-v1
+
+PV-Skalierung des abgeglichenen SMILE-G3-T10 korrigiert: System-PV-Zähler
+0x08D2 verwendet 0.01 kWh/bit. Beispiel: 42 wird 4.2 kWh Tagesertrag.
+Batterieentladung war bereits korrekt 2.1 kWh (Lesefehler im Bildvergleich);
+Lade-/Entladezähler bleiben bei 0.1 kWh/bit, Inverter-PV ebenfalls bei 0.1.
+Die generische ältere Registerliste ist keine universelle G3-Skalengarantie;
+dieses Profil ist anhand der realen App-/Gerätewerte abgeglichen.
+
+Momentane Hausleistung: Netz + PV DC + externe PV gemäß bestehender Rolle
++ Batterie (positiv Entladen, negativ Laden). Kein pauschaler 68-W-Abzug.
+Der separate Wechselrichterdiagnosewert ist keine zusätzliche Energiequelle.
+Hausenergie heute: PV + Netzbezug + Entladung - Einspeisung - Ladung.
+Beispiel aus dem Bild: 4.2 + 10.8 + 2.1 - 0 - 1.5 = 15.6 kWh.
+Teilstände bleiben gekennzeichnet; negative/unbekannte Bilanzen bleiben
+unbekannt. Keine Cloud-/HASS-Historienübernahme, keine separate geeichte
+Hausmessung. Verluste, Abtastung und Rundung können zur App abweichen.
+
+Tages-Checkpoint v2 migriert aus v1 genau einmal PV-Tagesdelta und PV-Basis
+zusammen. Die Hausenergie wird aus den fünf vorhandenen Zähleranteilen neu
+gebildet, nicht mit der alten Hausleistungsintegration vermischt. Alle anderen
+Zähler und alten v1-Checkpoints bleiben erhalten. Konfigurationsschema 7,
+WLAN, Endpunkte, Proxy, Zugangsdaten, alle individuellen Topics und MQTT-
+Freigaben bleiben unverändert; keine Ausgaben werden neu aktiviert.
+
+OTA-Fix 0.1.8 bleibt erhalten: getrennte HTTPS-Clients mit 15 Sekunden für
+Manifest und 120 Sekunden für Binärdownload, TLS und Prüfsummen aktiv.
+Der HTTP-Callback behält Heap-Snapshots und Compiler-Stackgrenze.
+
+Veröffentlichung startet kein Geräteupdate. Installation ausschließlich durch
+den Benutzer: System / Firmware, Nach Updates suchen, 0.1.9 bestätigen.
+Keine Änderung an HASS, AC-THOR oder FritzGateway, keine Testpublikationen.
+firmware.ota.bin ist die OTA-App; firmware.factory.bin ist das USB-Paket.
+
+Stable manifest: https://m-kaufmann.github.io/alphaess2mqtt/firmware/esp32-4mb-v1/stable/manifest.json
+The legacy testing manifest offers exactly the same stable image.
+Previous version downloads remain available.
+
+Sources: this tagged project plus corresponding-sources.tar.gz contains
+ESPHome 2026.10.1, generated C++, ESP-IDF 5.5.6, managed component sources
+and licenses. Build instructions: project/README.md and firmware/esp32.yaml.
+Use ghcr.io/esphome/esphome:2026.10.1 and esphome compile firmware/esp32.yaml.
+Dependency versions and compiler are pinned in build.json and dependencies.lock.

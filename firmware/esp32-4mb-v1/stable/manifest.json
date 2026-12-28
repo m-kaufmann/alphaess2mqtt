@@ -1,15 +1,15 @@
 {
   "name": "AlphaESS2MQTT",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "channel": "stable",
   "builds": [
     {
       "chipFamily": "ESP32",
       "ota": {
-        "path": "https://m-kaufmann.github.io/alphaess2mqtt/firmware/esp32-4mb-v1/0.1.8/firmware.ota.bin",
-        "md5": "3c1e72256b6a81d147d64d67f3c3eb5b",
-        "summary": "OTA-Korrektur: eigener HTTPS-Client mit 120 Sekunden für Firmwaredownloads; Manifest bleibt bei 15 Sekunden. Alle Einstellungen, Topics und MQTT-Freigaben bleiben erhalten; neue Ausgaben bleiben deaktiviert.",
-        "release_url": "https://github.com/m-kaufmann/alphaess2mqtt/releases/tag/v0.1.8"
+        "path": "https://m-kaufmann.github.io/alphaess2mqtt/firmware/esp32-4mb-v1/0.1.9/firmware.ota.bin",
+        "md5": "a876fc0c8db944b779cfdbe459094607",
+        "summary": "G3-System-PV-Skalierung und konsistente Hausbilanz korrigiert; Batterieentladung war bereits korrekt. Vorhandene Tagesstände werden migriert. Einstellungen, Topics und MQTT-Freigaben bleiben unverändert.",
+        "release_url": "https://github.com/m-kaufmann/alphaess2mqtt/releases/tag/v0.1.9"
       }
     }
   ]
