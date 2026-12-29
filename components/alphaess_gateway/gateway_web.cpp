@@ -11,6 +11,7 @@
 #include "nvs.h"
 #include <cstdio>
 #include <ctime>
+#include <memory>
 
 namespace esphome::alphaess_gateway {
 namespace {
@@ -324,6 +325,12 @@ void Gateway::handleBody(AsyncWebServerRequest *request, uint8_t *data, size_t l
   request_body_.append(data, len, index, total);
 }
 
+// This callback runs on ESPHome's 4512-byte httpd stack. Route-bearing
+// configuration snapshots must live on the heap, including POST-only locals.
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic error "-Wstack-usage=1024"
+#endif
 void Gateway::handleRequest(AsyncWebServerRequest *request) {
   std::string body;
   const bool complete = body_request_ == request && request_body_.take(request->contentLength(), body);
@@ -357,8 +364,8 @@ void Gateway::handleRequest(AsyncWebServerRequest *request) {
     if (url == "/gateway/api/status") { serve_json_(request, 200, status_json_()); return; }
     if (url == "/gateway/api/firmware") { serve_json_(request, 200, firmware_json_()); return; }
     if (url == "/gateway/api/config") {
-      xSemaphoreTake(web_mutex_, portMAX_DELAY); auto config = config_; xSemaphoreGive(web_mutex_);
-      serve_json_(request, 200, config_json_(config, false)); return;
+      xSemaphoreTake(web_mutex_, portMAX_DELAY); auto config = std::make_unique<web::Config>(config_); xSemaphoreGive(web_mutex_);
+      serve_json_(request, 200, config_json_(*config, false)); return;
     }
     fail(405, "POST erforderlich"); return;
   }
@@ -397,20 +404,23 @@ void Gateway::handleRequest(AsyncWebServerRequest *request) {
   }
   if (url != "/gateway/api/config") { fail(404, "Nicht gefunden"); return; }
   xSemaphoreTake(web_mutex_, portMAX_DELAY);
-  web::Config next;
+  auto next = std::make_unique<web::Config>();
   std::string error;
-  if (!decode_config_(body, config_, next, error)) { xSemaphoreGive(web_mutex_); fail(400, error); return; }
-  error=web::validate_proxy(next,web_ip_);
+  if (!decode_config_(body, config_, *next, error)) { xSemaphoreGive(web_mutex_); fail(400, error); return; }
+  error=web::validate_proxy(*next,web_ip_);
   if (!error.empty()) { xSemaphoreGive(web_mutex_); fail(400,error); return; }
-  if (next.revision != config_.revision || config_.revision == UINT32_MAX || restart_requested_.load() ||
+  if (next->revision != config_.revision || config_.revision == UINT32_MAX || restart_requested_.load() ||
       scan_busy_ || firmware_action_ || firmware_state_.checking || firmware_state_.installing) {
     xSemaphoreGive(web_mutex_); fail(409, "Einrichtung geaendert oder Vorgang aktiv; neu laden"); return;
   }
-  ++next.revision;
-  if (!save_config_(next)) { xSemaphoreGive(web_mutex_); fail(500, "Speichern fehlgeschlagen; bisheriger Stand bleibt aktiv"); return; }
-  config_ = next;
+  ++next->revision;
+  if (!save_config_(*next)) { xSemaphoreGive(web_mutex_); fail(500, "Speichern fehlgeschlagen; bisheriger Stand bleibt aktiv"); return; }
+  config_ = *next;
   restart_requested_ = true;
   xSemaphoreGive(web_mutex_);
   serve_json_(request, 200, "{\"saved\":true,\"restarting\":true}");
 }
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
 }  // namespace esphome::alphaess_gateway

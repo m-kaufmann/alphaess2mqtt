@@ -3,6 +3,8 @@
 Source: ESPHome 2026.10.1, original combined GPL-3.0/MIT license retained.
 
 Local changes:
+- __init__.py: allow multiple independent HTTP clients; OTA binary downloads
+  use 120 seconds while the manifest retains its 15-second absolute deadline.
 - ota/ota_http_request.cpp: end the container on a non-200 OTA response.
 - http_request_idf.h/.cpp and new http_deadline.h: absolute post-connect budget
   armed before request headers, stopped before SDK socket cleanup; RAII cleanup,
