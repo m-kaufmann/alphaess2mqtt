@@ -1,201 +1,89 @@
 # AlphaESS2MQTT
 
-Eigenständiges ESP32-WLAN-Gateway für ausschließlich lesenden Zugriff auf
-AlphaESS und AC-THOR. Firmware **0.1.9**, Stable-Kanal für `esp32-4mb-v1`.
-[Geräte-/Topicregister und AlphaESS-App-Abgleich](docs/alphaess-app-values.md).
-[Stable 0.1.7: Einstellungen und MQTT-Ausgaben](docs/stable-0.1.7.md).
-[Stable 0.1.8: getrenntes OTA-Downloadbudget](docs/ota-download-budget-fix.md).
-[Stable 0.1.9: PV-Skalierung und Hausbilanz](docs/energy-scaling-house-0.1.9.md).
+ESP32-WLAN-Gateway für **AlphaESS-Energiespeicher und my-PV AC-THOR**.
+Es liest die Geräte lokal aus, zeigt ihre Messwerte auf einer eigenen Website
+und überträgt ausgewählte Werte per MQTT zur Weiterverarbeitung mit **Oxolon**.
+Die Geräteschnittstellen werden ausschließlich lesend verwendet.
 
-## Implementierter Entwicklungsstand
+## Stabile Firmware und Quellcode
 
-- Eigenes ESPHome-/ESP-IDF-Profil für ESP32 mit 4 MB Flash, Einrichtungs-AP
-  und eigener, vollständig lokal eingebauter AlphaESS2MQTT-Website.
-- Vier Bereiche nach FritzGateway-Muster: Übersicht, Einrichtung, Diagnose
-  und System/Firmware. Das bestehende FRITZ2MQTT bleibt unverändert.
-- Persistente Einrichtung mit zwei WLAN-Profilen, Gateway-Name,
-  Abfrageintervall und beiden Geräte-Endpunkten. Speichern kündigt einen
-  Gateway-Neustart an; Passwortfelder bleiben beim Zurücklesen leer.
-- Zwei unabhängig konfigurierte IPv4-Endpunkte mit Host, Port und Geräte-ID:
-  direkter Modbus-TCP-Server oder externer Proxy, einschließlich HASS.
-- Zwei getrennte Lese-Worker. Netzwerkzugriffe blockieren die Hauptschleife
-  nicht. Connect, Teilübertragungen und Antwortfragmente teilen sich pro Zyklus
-  ein absolutes Drei-Sekunden-Zeitbudget.
-- AlphaESS und der Modbus-Leseweg unterstützen ausschließlich Holding-Register-Lesen FC03.
-  AC-THOR 9s kann zusätzlich per HTTP GET /data.jsn gelesen werden.
-  Es gibt keine Geräte-Schreibbefehle und keinen steuernden MQTT-Eingang.
-- AC-THOR: Statuscode, Relais- und Lastzustand sowie Gesamtleistung und deren
-  Solar-/Netzanteil. AlphaESS: Netzleistung, SoC, Batterie-/Wechselrichter-
-  leistung, drei PV-Eingänge, PV-Meter, Gesamtenergiezähler und Statuscodes.
-  Vorzeichen: Netz positiv bei Bezug, Batterie positiv beim Entladen.
-- MQTT-Ausgabe für Oxolon: konfigurierbarer Broker mit TLS/Zertifikatsprüfung,
-  Zugangsdaten, getrennte AlphaESS-/AC-THOR-Vorbelegungen und individuelle vollständige Zieltopics für jeden Messwert sowie Gateway-Statusbasis.
-  Standardmäßig deaktiviert. Kein MQTT-Abonnement und kein Steuerpfad.
-- Optionaler interner Modbus-Proxy für eine konfigurierte AC-THOR-IP, maximal
-  zwei Clients und ausschließlich FC03. Eigene AlphaESS-Abfragen und Proxy
-  teilen sich im internen Modus eine serielle, persistente Upstream-Verbindung.
-  Der externe HASS-/Proxy-Zugriffsweg bleibt wählbar.
-- AC-THOR-Tagesenergien mit lückenbewusster Left-Integration und begrenzten
-  NVS-Checkpoints. Beobachtete Tagesanteile stehen im fünfteiligen Oxolon-JSON; ihre Qualität bleibt erkennbar.
-- Transaktions-/Geräte-ID, Funktionscode, Länge, Byteanzahl und Exceptions werden
-  geprüft. Unvollständige Zyklen veröffentlichen unbekannt statt Null.
-- Eigene OTA-Projektkennung und HTTPS-Komponenten; eigener Stable-Manifest-Pfad,
-  automatische Updateprüfung deaktiviert. Manuelle Web-Updateprüfung,
-  ausdrückliche Bestätigung der angebotenen Version und Fortschrittsanzeige.
-  Erfolg wird erst bei gleicher Gerätekennung und laufender Zielversion
-  gemeldet. Das Stable-Angebot wird ausdrücklich getrennt von der Installation veröffentlicht.
+**Stable 0.1.9** für klassischen ESP32 mit **4 MB Flash**, Hardwareprofil
+`esp32-4mb-v1`:
 
-Die Endpunkte sind im generischen Profil absichtlich **0.0.0.0** und damit
-deaktiviert. Es sind keine Standortdaten oder Zugangsdaten eingebaut.
+- [Release mit OTA-/USB-Dateien, Quellen, Lizenzen und Prüfsummen](https://github.com/m-kaufmann/alphaess2mqtt/releases/tag/v0.1.9)
+- [Aktuelles Stable-Manifest](https://m-kaufmann.github.io/alphaess2mqtt/firmware/esp32-4mb-v1/stable/manifest.json)
+- [Freigegebener AlphaESS-Quellcode im Tag v0.1.9](https://github.com/m-kaufmann/alphaess2mqtt/tree/v0.1.9)
+- [Änderungsprotokoll der AlphaESS-Firmware](https://github.com/m-kaufmann/alphaess2mqtt/blob/v0.1.9/CHANGELOG.md)
 
-## AC-THOR per HTTP lesen
+**Die freigegebene Firmware ist Stable 0.1.9.** Die Links und die
+Buildanleitung dieser Übersicht beziehen sich auf den unveränderlichen
+AlphaESS-Tag `v0.1.9`. Der Hauptbranch führt die zusammengeführten
+AlphaESS-Entwicklungsstände fort.
 
-Unter Einrichtung für AC-THOR das Leseprotokoll **HTTP · nur GET /data.jsn** und
-den lokalen HTTP-Port (normal 80) wählen. HASS kann seine Modbus-Verbindung
-weiter nutzen. AlphaESS-Endpunkt und WLAN-Profile bleiben unabhängig. Alte
-Konfigurationsdatensätze behalten Modbus bis zum ausdrücklichen Wechsel.
-Die neue Einrichtung schreibt Schema 4 mit erhaltenem v3/v2/v1-Rückweg.
-[Messfeldzuordnung, Grenzen und Prüfbericht](docs/acthor-http-2026-12-26.md).
+## Funktionen
 
-## Website verwenden
+- **WLAN:** zwei gespeicherte Profile, Netzsuche und Einrichtungs-Access-Point.
+- **AlphaESS:** Modbus TCP, ausschließlich FC03. Netz-, Batterie-, PV- und
+  Zählerwerte mit Datenalter und Gültigkeit; optionaler vierter PV-Kanal.
+- **Modbus-Proxy:** wahlweise interner ESP-Proxy mit gemeinsamem AlphaESS-
+  Upstream oder ein externer Proxy, beispielsweise auf Home Assistant.
+- **AC-THOR:** direktes Lesen über HTTP `GET /data.jsn`; Anzeige von Leistung,
+  Solar-/Netzanteil und Status sowie Boiler-/Pufferzuordnung für die Ausgabe.
+- **MQTT für Oxolon:** getrennte Topicbasen für AlphaESS und AC-THOR,
+  individuell editierbare Zieltopics und Freigabe je Messwert. MQTT ist bei
+  einer frischen Einrichtung zunächst deaktiviert.
+- **Lokale Website:** Übersicht, Einrichtung, Messwerte & Topics mit getrennten
+  Gerätereitern, Diagnose und System/Firmware. Website und Icons liegen im ESP.
+- **OTA:** manuelle HTTPS-Updateprüfung im Stable-Kanal und ausdrücklich
+  bestätigte Installation; bestehende Einstellungen bleiben erhalten.
 
-Nach der Erstinstallation: mit dem offenen Einrichtungs-WLAN
-`AlphaESS2MQTT-<MAC-Endung>` verbinden und `http://192.168.4.1/` öffnen.
-Im Standort-WLAN ist die eigene Website unter der IP des ESP erreichbar;
-`/gateway/` führt zur gleichen Oberfläche. Alle Assets sind eingebaut.
-Das native ESPHome-Diagnosefenster bleibt unter `/?esphome=1` erreichbar.
+## Messwerte und Energiebilanzen
 
-Unter **Einrichtung** zwei WLAN-Profile und die lesenden Zielserver festlegen.
-Für einen vorhandenen HASS-Proxy dessen IPv4-Adresse, Port und Geräte-ID
-eintragen und „Über externen Proxy“ wählen. Diese Wahl kennzeichnet den Weg;
-der TCP-Client verbindet sich in beiden Fällen mit dem eingetragenen Server.
-`0.0.0.0` deaktiviert eine Quelle. Speichern prüft und schreibt die gesamte
-Einrichtung als NVS-Datensatz, dann startet das Gateway neu. Unveränderte
-SSID plus leeres Passwortfeld erhält das bisherige Passwort; eine neue
-geschützte SSID benötigt ein neues Passwort. „Offenes WLAN“ entfernt es.
-Eine leere SSID deaktiviert das Profil. Zugangsdaten werden weder in
-API-Antworten noch im Browserspeicher abgelegt.
+Version 0.1.9 korrigiert die System-PV-Skalierung für das abgeglichene
+SMILE-G3-T10-Profil und verwendet konsistente Hausleistungs-/Tagesenergiebilanzen.
+Die Batterie-Energiezähler behalten ihre bestätigte Skalierung.
+Tagesenergien basieren auf lokal beobachteten Daten; unvollständige Tagesanteile
+sind gekennzeichnet. Die Genauigkeit folgt den zugrunde liegenden Zählern und
+Messzeitpunkten.
 
-Die Übersicht unterscheidet aktuell, veraltet, noch unbekannt und nicht
-eingerichtet. Letzte erfolgreiche Werte bleiben mit Alter sichtbar; ein
-Fehler wird nicht als gemessene Null dargestellt. Frische wird je Messwert
-geführt. Unter **PV-Meter und berechnete Summen** erst dessen Rolle wählen;
-vorher bleiben Hausverbrauch und Gesamt-PV unbekannt. Die Wechselrichter-
-leistung ist kein direkt gemessener Hausverbrauch. AC-THOR-Solar-/Netzanteile
-bezeichnen die Heizleistung, nicht PV-Erzeugung oder Haus-Netzbezug.
+[Register, Berechnungen und Grenzen](https://github.com/m-kaufmann/alphaess2mqtt/blob/v0.1.9/docs/alphaess-app-values.md)
+und [Korrekturbericht 0.1.9](https://github.com/m-kaufmann/alphaess2mqtt/blob/v0.1.9/docs/energy-scaling-house-0.1.9.md).
 
-**System / Firmware** prüft ausschließlich auf Anforderung. Installation
-erfordert die Bestätigung der konkret angebotenen Version. Projekt, Profil,
-HTTPS-Quelle und Alter des Angebots werden serverseitig geprüft. Unsichere
-Netzwerkergebnisse lösen keinen automatischen zweiten Installationsauftrag
-aus. HTTPS benötigt Standort-WLAN und synchronisierte Uhrzeit. Der Stable-Kanal und der Kompatibilitätspfad für ältere Entwicklungsfirmware
-liefern dieselbe veröffentlichte Stable-Version.
-Captive Portal und nativer Web-Firmwareupload sind deaktiviert.
+## Einrichtung und Updates
 
-MQTT wird unter **Einrichtung** aktiviert: Broker, Port, TLS und Statusbasis
-sowie mindestens einen Ausgabeweg setzen. Leere Ausgabe-Topics deaktivieren
-diesen Messweg. Die beiden Gerätebasen belegen vollständige, individuell editierbare Topics
-vor. Zahlen und JSON werden mit QoS 0 ohne Retain ausgegeben. Das AC-THOR-JSON behält seine bestehenden Feldnamen und einen
-Europe/Berlin-Zeitstempel. Frische und Tagesvollständigkeit liegen auf
-`Statusbasis/quality`; `Statusbasis/availability` enthält retained online/offline
-mit Last Will. Es werden nur gültige numerische Werte publiziert. Eine leere
-MQTT-Passworteingabe erhält das Passwort nur bei identischem Broker/Port/TLS/
-Benutzer. Neue Verbindung: neues Passwort oder ausdrücklich entfernen.
+Die Erstinstallation erfolgt per USB mit dem passenden 4-MB-Paket. Danach im
+Einrichtungs-WLAN `AlphaESS2MQTT-<MAC-Endung>` die Adresse
+`http://192.168.4.1/` öffnen und das Standort-WLAN eintragen.
+Die laufende Website ist anschließend unter der WLAN-IP des ESP erreichbar.
 
-Vor produktiver Umstellung einen vorhandenen Herausgeber desselben Topics
-beenden. [Register, Topicvertrag und Energiegrenzen](docs/telemetry-mqtt-2026-12-25.md).
+Unter **Einrichtung** werden Gateway, WLAN und Broker konfiguriert. Unter
+**Messwerte & Topics** liegen die AlphaESS-/AC-THOR-Endpunkte, gerätespezifischen
+Optionen, Topicbasen und Ausgabefreigaben. Der interne Proxy und die Quelle
+seiner AlphaESS-Daten werden dort bewusst ausgewählt.
 
-## Internen oder externen Modbus-Proxy wählen
+Updates werden unter **System / Firmware → Nach Updates suchen** angeboten.
+Die Installation startet erst nach Bestätigung auf dem Gateway. Die
+Veröffentlichung einer neuen Stable-Version startet kein Geräteupdate.
 
-**Intern:** unter AlphaESS die direkte Geräte-IP, Port und Geräte-ID eintragen,
-unter „Modbus-Proxy für den AC-THOR“ aktivieren, Listen-Port und zugelassene
-AC-THOR-IP setzen. Speichern startet das Gateway neu. Der spätere AC-THOR-Zugang
-verwendet dann die WLAN-IP des ESP und diesen Listen-Port; die Geräte-ID bleibt
-die konfigurierte AlphaESS-ID. Der Proxy bindet ausschließlich an die aktuelle
-Standort-WLAN-Adresse, nicht an den Einrichtungs-AP. Die Website ändert keine
-AC-THOR-Einstellung.
+## Aus Quellen bauen
 
-**Extern/HASS:** internen Proxy ausschalten und den AlphaESS-Endpunkt auf
-„Über externen Proxy“ mit dessen Adresse/Port setzen. Ein Proxywechsel ist
-bewusst; die Firmware verwendet keinen automatischen Direktzugriff als Ersatz.
-Beide Betriebsarten sind dauerhaft ohne Neubau konfigurierbar.
-
-Der interne Proxy leitet nur gültige FC03-Abfragen der konfigurierten Geräte-ID
-weiter. Schreib-/Mischfunktionen werden lokal abgewiesen. Fehler und Ausfälle
-liefern keine alten Messwerte als erfolgreiche Antwort. Kurze und persistente
-Clientverbindungen werden unterstützt. [Grenzen und Prüfbericht](docs/internal-proxy-2026-12-25.md).
-
-## Noch offen
-
-AlphaESS-Tagesenergien, weitere Modellregister und Wallboxdaten;
-reale Proxyabnahme; Übernahme bestehender HASS-Energiezähler; produktive
-Topic-/Unitzuordnung, reale Broker-/TLS-/NVS-/Dauerabnahme und Releasepakete.
-Der externe Proxy ist als konfigurierbarer Leseendpunkt verwendbar.
-
-Keine Zusage einer vollständigen HASS-Ablösung oder eines sicheren
-OTA-Wiederanlaufs ohne die noch ausstehende Hardwareabnahme.
-[Entwicklungsplan und Herkunft](docs/alphaess2mqtt-development.md),
-[Prüfbericht des ersten Builds](docs/verification-0.1.0-dev.md),
-[Website und Prüfergebnisse](docs/website-2026-12-25.md).
-
-## Prüfen und bauen
-
-Mit ESPHome **2026.10.1**:
+Die freigegebene AlphaESS-Version mit **ESPHome 2026.10.1** verwenden:
 
 ```sh
-bash tools/test.sh
+git clone https://github.com/m-kaufmann/alphaess2mqtt.git
+cd alphaess2mqtt
+git checkout --detach v0.1.9
+python -m pip install esphome==2026.10.1
 esphome config firmware/esp32.yaml
 esphome compile firmware/esp32.yaml
-python3 tools/check_ota_clients.py firmware/.esphome/build/alphaess2mqtt/src/main.cpp
-python3 tools/check_partitions.py firmware/.esphome/build/alphaess2mqtt/partitions.csv firmware/.esphome/build/alphaess2mqtt/build/alphaess2mqtt.bin
 ```
 
-Die Hosttests benötigen C++17/Clang, Python 3 und Node.js. Sie verwenden ausschließlich simulierte Modbus-Server auf
-127.0.0.1 (Modbus und HTTP). Sie verbinden sich weder mit Geräten noch mit einem MQTT-Broker.
-Reale USB-Installationen und Tests benötigen einen separaten Geräteauftrag. Ein Stable-Release installiert nichts auf Geräten.
+[Build-, Test- und Projektbeschreibung im freigegebenen Quellstand](https://github.com/m-kaufmann/alphaess2mqtt/blob/v0.1.9/README.md).
+Das generische Firmwareprofil enthält keine Standort-Zugangsdaten.
 
-Website ohne ESP32 prüfen:
+## Lizenz und Herkunft
 
-```sh
-python3 tools/preview_website.py
-```
-
-Dann `http://127.0.0.1:8766/` öffnen. Alle Werte, Konfigurationsänderungen,
-Neustarts und Updateinstallationen sind ausdrücklich simuliert und nur im
-Arbeitsspeicher der Vorschau. Die Vorschau bindet ausschließlich Loopback
-und verbindet sich mit keinem Gerät. Zustände: `/?scenario=stale`,
-`/?scenario=empty`, `/?scenario=offline` oder `/?scenario=disconnected`.
-Nach HTML-Änderungen `python3 tools/generate_page.py` ausführen; der Testlauf
-prüft, dass eingebettete Seite und HTML übereinstimmen.
-
-## Grundlage und Lizenz
-
-Ausgangspunkt: öffentlicher FRITZ2MQTT-Commit
-`05e19e096f2761c49824ff9ab40f7542c2f7247d`. Seine Historie bleibt nachvollziehbar;
-FRITZ-spezifische Geräte-/Stellpfade sind aus dem neuen Firmwarebaum entfernt.
-Die lokale ESPHome-HTTP-Komponente und die angepasste OTA-Policy behalten ihre
-Herkunft. [GPLv3](LICENSE), [Fremdkomponenten](THIRD_PARTY_NOTICES.md).
-
-## WLAN-Suche und Messwertauswahl
-
-Unter Einrichtung startet **WLANs suchen** eine asynchrone Netzsuche. Beide
-Profile bieten die gefundenen SSIDs mit Signalstärke und Schutzstatus an.
-Eine Auswahl verändert nur den Entwurf; SSIDs können weiterhin manuell
-eingetragen werden. Erst Speichern übernimmt das Profil und startet neu.
-
-MQTT bietet 21 AlphaESS-Felder, sechs AC-THOR-Felder, vier daraus abgeleitete
-Boiler-/Pufferwerte und den separat wählbaren Oxolon-JSON-Verbund. Jeder Eintrag
-hat Aktivierung und vollständiges Zieltopic. Der globale MQTT-Schalter bleibt
-standardmäßig aus. Alte Topicbasen werden bei Schema-5-Übernahme auf dieselben
-Zieltopics abgebildet; vorherige NVS-Datensätze bleiben als Rückweg erhalten.
-[Umfang und Prüfung](docs/wifi-routing-ui-2026-12-26.md).
-
-Die MQTT-Messwertliste zeigt die zuletzt empfangenen Werte mit Einheit,
-Datenalter und Gültigkeit unabhängig von der MQTT-Freigabe. Unvollständige
-Tagesenergien sind als beobachtete Anteile gekennzeichnet.
-
-Die [getrennten Topic-Vorbelegungen](docs/topic-defaults-0.1.4.md) erlauben
-verschiedene Oxolon-Units und weiterhin individuelle Zieltopics pro Messwert.
-
-Das [AC-THOR-JSON ab 0.1.5](docs/acthor-json-0.1.5.md) entspricht dem
-fünfteiligen HASS-Vertrag einschließlich beobachteter Tagesenergien.
+Projektlizenz: [GPLv3](LICENSE). Fremde Bestandteile behalten ihre eigenen
+Lizenzbedingungen. Teile der technischen Grundlage stammen aus FRITZ2MQTT;
+AlphaESS2MQTT ist ein eigenständiges Gateway für AlphaESS und AC-THOR.
+[Lizenz- und Herkunftshinweise der veröffentlichten Firmware](https://github.com/m-kaufmann/alphaess2mqtt/blob/v0.1.9/THIRD_PARTY_NOTICES.md).
