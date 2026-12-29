@@ -1,80 +1,90 @@
-# FRITZ2MQTT
+# AlphaESS2MQTT
 
-Ein eigenständiges ESP32-Gateway zwischen FRITZ!Box-Smart-Home-Geräten und MQTT. Die FRITZ!Box übernimmt DECT; der ESP32 liest ihre lokale AHA-Schnittstelle und übersetzt MQTT-Stellaufträge. Weder Home Assistant noch ein bestimmtes übergeordnetes Automationssystem sind zum Betrieb erforderlich.
+ESP32-WLAN-Gateway für **AlphaESS-Energiespeicher und my-PV AC-THOR**.
+Es liest die Geräte lokal aus, zeigt ihre Messwerte auf einer eigenen Website
+und überträgt ausgewählte Werte per MQTT zur Weiterverarbeitung mit **Oxolon**.
+Die Geräteschnittstellen werden ausschließlich lesend verwendet.
 
-**Stabile Firmware für ESP32 mit 4 MB Flash:** [Download 0.1.21](https://github.com/m-kaufmann/fritz2mqtt/releases/tag/v0.1.21) mit Factory- und OTA-Datei, Quellen, Lizenzen und Prüfsummen. Die Neuerungen stehen im [Änderungsprotokoll](CHANGELOG.md).
+## Stabile Firmware und Quellcode
+
+**Stable 0.1.9** für klassischen ESP32 mit **4 MB Flash**, Hardwareprofil
+`esp32-4mb-v1`:
+
+- [Release mit OTA-/USB-Dateien, Quellen, Lizenzen und Prüfsummen](https://github.com/m-kaufmann/alphaess2mqtt/releases/tag/v0.1.9)
+- [Aktuelles Stable-Manifest](https://m-kaufmann.github.io/alphaess2mqtt/firmware/esp32-4mb-v1/stable/manifest.json)
+- [Freigegebener AlphaESS-Quellcode im Tag v0.1.9](https://github.com/m-kaufmann/alphaess2mqtt/tree/v0.1.9)
+- [Änderungsprotokoll der AlphaESS-Firmware](https://github.com/m-kaufmann/alphaess2mqtt/blob/v0.1.9/CHANGELOG.md)
+
+**Für Firmware-Builds den Tag `v0.1.9` verwenden.** Die funktionale
+AlphaESS-Entwicklung liegt derzeit in den separaten Firmware-PRs;
+`main` enthält noch den historischen Bootstrap-Code. Die Links und die
+Buildanleitung dieser Übersicht führen deshalb gezielt zum freigegebenen
+AlphaESS-Stand.
 
 ## Funktionen
 
-- Bis zu acht Thermostate und Schaltsteckdosen insgesamt, eindeutige Zuordnung über AIN.
-- IST- und gemeldete SOLL-Temperatur sowie Batterie in Prozent.
-- Neue Sollwerte über frei konfigurierbare MQTT-Topics, 8–28 °C in 0,5-Grad-Schritten.
-- Der reservierte MQTT-Wert `9.9` bedeutet „kein Stellauftrag“ und wird nicht weitergereicht.
-- Lokale Webseite mit Bedienung, Einrichtung und Diagnose; keine Cloud-Abhängigkeit im laufenden Betrieb.
-- Zwei dauerhaft gespeicherte WLAN-Profile und offener Einrichtungs-AP nach 60 Sekunden ohne verbundenes WLAN. WLAN-Netze lassen sich im AP und im laufenden Betrieb suchen.
-- WLAN-, FRITZ!Box-, MQTT- und Gerätezuordnungen im nichtflüchtigen Speicher.
-- Zwei LEDs direkt an GPIO25 und GPIO26, jeweils mit eigenem 470-Ω-Vorwiderstand.
+- **WLAN:** zwei gespeicherte Profile, Netzsuche und Einrichtungs-Access-Point.
+- **AlphaESS:** Modbus TCP, ausschließlich FC03. Netz-, Batterie-, PV- und
+  Zählerwerte mit Datenalter und Gültigkeit; optionaler vierter PV-Kanal.
+- **Modbus-Proxy:** wahlweise interner ESP-Proxy mit gemeinsamem AlphaESS-
+  Upstream oder ein externer Proxy, beispielsweise auf Home Assistant.
+- **AC-THOR:** direktes Lesen über HTTP `GET /data.jsn`; Anzeige von Leistung,
+  Solar-/Netzanteil und Status sowie Boiler-/Pufferzuordnung für die Ausgabe.
+- **MQTT für Oxolon:** getrennte Topicbasen für AlphaESS und AC-THOR,
+  individuell editierbare Zieltopics und Freigabe je Messwert. MQTT ist bei
+  einer frischen Einrichtung zunächst deaktiviert.
+- **Lokale Website:** Übersicht, Einrichtung, Messwerte & Topics mit getrennten
+  Gerätereitern, Diagnose und System/Firmware. Website und Icons liegen im ESP.
+- **OTA:** manuelle HTTPS-Updateprüfung im Stable-Kanal und ausdrücklich
+  bestätigte Installation; bestehende Einstellungen bleiben erhalten.
 
-## Hardware
+## Messwerte und Energiebilanzen
 
-ESP32 mit 4 MB Flash. Das originale **Espressif ESP32-DevKitC-32E V4** erzielte im geprüften Aufbau gute Erreichbarkeit und Stabilität: rund 22 Stunden ohne Neustart, WLAN-/IP-Abbruch oder MQTT-Wiederverbindung. [Prüfbericht](docs/release-0.1.21.md). Der dokumentierte Aufbau mit AZ-Delivery Dev Kit C / ESP32-WROOM-32 bleibt ebenfalls beschrieben. [Schaltplan](hardware/wiring.svg), [Gehäuse-STL](hardware/enclosure.stl), [Aufbau](hardware/README.md).
+Version 0.1.9 korrigiert die System-PV-Skalierung für das abgeglichene
+SMILE-G3-T10-Profil und verwendet konsistente Hausleistungs-/Tagesenergiebilanzen.
+Die Batterie-Energiezähler behalten ihre bestätigte Skalierung.
+Tagesenergien basieren auf lokal beobachteten Daten; unvollständige Tagesanteile
+sind gekennzeichnet. Die Genauigkeit folgt den zugrunde liegenden Zählern und
+Messzeitpunkten.
 
-## Ersteinrichtung
+[Register, Berechnungen und Grenzen](https://github.com/m-kaufmann/alphaess2mqtt/blob/v0.1.9/docs/alphaess-app-values.md)
+und [Korrekturbericht 0.1.9](https://github.com/m-kaufmann/alphaess2mqtt/blob/v0.1.9/docs/energy-scaling-house-0.1.9.md).
 
-Die [Schritt-für-Schritt-README zur Erstinstallation](docs/first-install.md) beschreibt USB-Erkennung, Boardprüfung, Factory-Datei, AP, zwei WLAN-Profile, FRITZ!Box, MQTT und Firmwareupdates anhand des erprobten Ablaufs.
+## Einrichtung und Updates
 
-## Aus Quellen installieren
+Die Erstinstallation erfolgt per USB mit dem passenden 4-MB-Paket. Danach im
+Einrichtungs-WLAN `AlphaESS2MQTT-<MAC-Endung>` die Adresse
+`http://192.168.4.1/` öffnen und das Standort-WLAN eintragen.
+Die laufende Website ist anschließend unter der WLAN-IP des ESP erreichbar.
 
-Mit **ESPHome 2026.10.1**:
+Unter **Einrichtung** werden Gateway, WLAN und Broker konfiguriert. Unter
+**Messwerte & Topics** liegen die AlphaESS-/AC-THOR-Endpunkte, gerätespezifischen
+Optionen, Topicbasen und Ausgabefreigaben. Der interne Proxy und die Quelle
+seiner AlphaESS-Daten werden dort bewusst ausgewählt.
+
+Updates werden unter **System / Firmware → Nach Updates suchen** angeboten.
+Die Installation startet erst nach Bestätigung auf dem Gateway. Die
+Veröffentlichung einer neuen Stable-Version startet kein Geräteupdate.
+
+## Aus Quellen bauen
+
+Die freigegebene AlphaESS-Version mit **ESPHome 2026.10.1** verwenden:
 
 ```sh
+git clone https://github.com/m-kaufmann/alphaess2mqtt.git
+cd alphaess2mqtt
+git checkout --detach v0.1.9
 python -m pip install esphome==2026.10.1
 esphome config firmware/esp32.yaml
 esphome compile firmware/esp32.yaml
-esphome upload firmware/esp32.yaml
 ```
 
-Die Erstinstallation erfolgt über USB. Spätere ESPHome-Uploads können OTA erfolgen. Die generische Firmware enthält keine Standort-Zugangsdaten und keinen gemeinsamen API-Schlüssel. Im WLAN `FRITZ2MQTT-<Gerätekennung>` die Einrichtung unter `http://192.168.4.1/` öffnen. Webseite und AP sind in diesem Profil ohne eigene Anmeldung eingerichtet. FRITZ!Box-Adresse und Benutzer mit Smart-Home-Rechten, WLAN und MQTT werden dort eingetragen. Danach Geräte zuordnen und deren Topics festlegen.
+[Build-, Test- und Projektbeschreibung im freigegebenen Quellstand](https://github.com/m-kaufmann/alphaess2mqtt/blob/v0.1.9/README.md).
+Das generische Firmwareprofil enthält keine Standort-Zugangsdaten.
 
-Der Topic-Präfix ist unter „Geräte zuordnen“ einstellbar. Standard ist `fritz2mqtt`. Die Vorschläge lassen sich je Topic ändern:
+## Lizenz und Herkunft
 
-```text
-fritz2mqtt/site/1/thermostat_t_ist       # Temperatur-Rückmeldung
-fritz2mqtt/site/1/thermostat_t_soll      # Sollwert-Rückmeldung
-fritz2mqtt/site/1/thermostat_battery     # Batterie, %
-fritz2mqtt/site/1/thermostat/set         # Neuer Sollwert
-```
-
-### FRITZ!Smart Energy 200
-
-Die Steckdose erscheint nach dem Koppeln mit der FRITZ!Box unter „Einrichtung“ → „Geräte zuordnen“. Dort lassen sich die Topics pro Steckdose vorbelegen und einzeln bearbeiten. In „Bedienung“ erscheinen der gemeldete Zustand, der Ein-/Ausschalter und die aktuellen Messwerte.
-
-| Topic-Endung (Vorschlag) | Richtung | Nutzlast |
-| --- | --- | --- |
-| `/set` | Eingang | `0` für Aus, `1` für Ein |
-| `_state` | Ausgang | Gemeldeter Schaltzustand als `0` oder `1` |
-| `_power` | Ausgang | Momentanleistung in W |
-| `_energy` | Ausgang | Energiezähler in kWh |
-| `_voltage` | Ausgang | Netzspannung in V |
-| `_temperature` | Ausgang | Temperatur am Messort in °C |
-
-Messwert-Topics können einzeln leer bleiben. Änderungen über die Taste oder FRITZ!Box werden beim nächsten erfolgreichen Abruf als Zustand gemeldet.
-
-Der MQTT-Host ist ein Hostname ohne `http://`. Rückmeldungen: QoS 1, retained. Befehle: QoS-0-Abonnement, kein Ausführen retained/duplizierter/ungültiger Nachrichten. Ein angenommener Auftrag wird einmalig geschrieben und zurückgelesen. Die Zeitschaltung der FRITZ!Box bleibt wirksam. Das Gateway bestätigt den von der FRITZ!Box zurückgelesenen Sollwert.
-
-## Entwicklung und Updates
-
-Die stabile Version **0.1.21** übernimmt die Stabilitätskorrekturen aus 0.1.20
-ohne zusätzliche Entwicklungsaufzeichnung oder Mac-Beobachter. Das Betriebslogging
-ist auf aktuelle Status-/Fehlerdaten im RAM und normale Live-Meldungen begrenzt.
-[Versionshinweise und Geräteprüfung](docs/release-0.1.21.md).
-
-[Entwicklungs-/Releaseplan](docs/releases.md), [Lizenzhinweise](THIRD_PARTY_NOTICES.md), [Änderungsprotokoll](CHANGELOG.md).
-
-Vor Veröffentlichung fertiger Firmware: vollständiger Build, Tests auf Hardware, Lizenzinventar der tatsächlich eingebundenen Abhängigkeiten, Wiederherstellung und Erhalt bestehender Konfiguration prüfen. Der Tab „System / Firmware“ implementiert die HTTPS-Updateprüfung und eine ausdrücklich bestätigte Installation; siehe [Updatebeschreibung](docs/updates.md). Bestehende Geräte im Stable-Kanal finden neue Versionen unter **System / Firmware → Nach Updates suchen**.
-
-Hosttests auf macOS: `bash tools/test.sh` (Python 3, clang++, Expat und Node.js). Linux-Firmwarebuilds verwenden die tatsächlichen ESP-IDF-Bibliotheken; die CommonCrypto-Adapter unter `tests/mbedtls/` gehören ausschließlich zu den macOS-Hosttests.
-
-## Lizenz
-
-Projektlizenz: [GPLv3](LICENSE). Nutzung, Änderung und Weitergabe sind unter deren Bedingungen möglich, auch kommerziell. Fremde Bestandteile behalten ihre eigenen Lizenzbedingungen. Dieses Repository enthält keine persönlichen Gerätekonfigurationen oder Zugangsdaten.
+Projektlizenz: [GPLv3](LICENSE). Fremde Bestandteile behalten ihre eigenen
+Lizenzbedingungen. Teile der technischen Grundlage stammen aus FRITZ2MQTT;
+AlphaESS2MQTT ist ein eigenständiges Gateway für AlphaESS und AC-THOR.
+[Lizenz- und Herkunftshinweise der veröffentlichten Firmware](https://github.com/m-kaufmann/alphaess2mqtt/blob/v0.1.9/THIRD_PARTY_NOTICES.md).
