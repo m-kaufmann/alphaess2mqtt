@@ -5,7 +5,7 @@
 Die öffentliche Standardansicht des AlphaESS2MQTT-Repositories zeigt noch die
 FRITZ2MQTT-README des übernommenen Bootstrap-Commits. Die GitHub-Kurzbeschreibung
 nennt außerdem veraltet »No hardware release yet«, obwohl Stable 0.1.9 bereits
-veröffentlicht und auf dem ESP betrieben wird.
+veröffentlicht ist.
 
 ## Umfang
 
@@ -31,3 +31,13 @@ außer README und diesem Bericht. Kurzbeschreibung und Default-Branch-README nac
 
 Firmware, Release-Dateien, Stable-Manifest, Geräte, MQTT, HASS, AC-THOR und das
 separate FritzGateway-Repository bleiben unverändert. Kein Gerätezugriff nötig.
+
+## Dokumentationsprüfung
+
+Die neue README wurde auf AlphaESS-Titel, passende GitHub-Ziele, Tag-Auswahl
+vor dem Build, geschlossene Markdown-Codeblöcke und saubere Leerzeichen geprüft.
+FRITZ!Box-/Thermostat-/Stellbefehl-Anweisungen und Fritz-Release-Links sind aus
+der Projektübersicht entfernt. Herkunft und GPL-Hinweise bleiben erhalten.
+Der Änderungsumfang besteht ausschließlich aus README und diesem Bericht.
+Die GitHub-Kurzbeschreibung wurde auf den AlphaESS-/AC-THOR-Zweck korrigiert.
+Die öffentliche Nachprüfung erfolgt nach dem Dokumentationsmerge.
