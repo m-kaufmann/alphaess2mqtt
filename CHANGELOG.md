@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.1.9 — PV-Skala und konsistente Hausbilanz
+
+System-PV für das abgeglichene G3-T10-Profil auf 0,01 kWh/bit korrigiert.
+Batterieentladung ist bereits korrekt und behält 0,1 kWh/bit. Momentaner
+Hausverbrauch verwendet PV, Netz und Batterie; Tagesenergie die Bilanz der
+fünf Energiezähler. Versionierte Checkpointmigration korrigiert PV-Delta und
+Basiszähler gemeinsam und berechnet die Hausenergie neu. Alle Einstellungen,
+Topics und MQTT-Freigaben bleiben erhalten; kein Geräteupdate.
+
 ## 0.1.8 — eigenes OTA-Downloadbudget
 
 Der Firmwaredownload verwendet einen eigenen HTTPS-Client mit 120 Sekunden

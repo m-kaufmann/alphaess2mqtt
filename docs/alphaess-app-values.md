@@ -1,6 +1,7 @@
 # AlphaESS-App: Leistungs- und Tagesenergiewerte
 
-Stand: Entwicklungsfassung 0.1.7-dev, Folge-PR 2 abhängig von PR 1 / Stable 0.1.6.
+Stand: Stable-Korrektur 0.1.9, abhängig von PR 3 / Stable 0.1.8.
+Die folgenden aktuellen Bilanz-/Skalenangaben ersetzen die Berechnung aus 0.1.7/0.1.8.
 Die Bilder des Benutzers vom 27.12.2026 dienen zum fachlichen Abgleich; sie werden
 nicht in das öffentliche Repository kopiert. Kein Upload oder Stable-Release.
 
@@ -32,11 +33,11 @@ Oxolon-Designsystem unter Abschnitt 7.16 dokumentiert.
 | Batterie | vorhandene vorzeichenbehaftete Leistung und SoC | battery_power, battery_soc |
 | Batterie laden / entladen | positive Richtungskomponenten der Batterieleistung | battery_charge_power, battery_discharge_power |
 | Netzbezug / Einspeisung | positive Richtungskomponenten der Netzleistung | grid_import_power, grid_export_power |
-| Zuhause | Netz plus Wechselrichter plus konfigurierte externe PV | house_power |
+| Zuhause | Netz plus PV DC plus Batterie plus konfigurierte externe PV | house_power |
 | PV heute | Differenz des System-PV-Gesamtzählers | pv_energy_today |
 | Netzbezug / Einspeisung heute | Differenzen der jeweiligen Gesamtzähler | grid_import_energy_today, grid_export_energy_today |
 | Batterie laden / entladen heute | Differenzen der jeweiligen Gesamtzähler | battery_charge_energy_today, battery_discharge_energy_today |
-| Zuhause heute | zeitliche Integration der berechneten Hausleistung | house_energy_today |
+| Zuhause heute | Bilanz der fünf beobachteten Energiezähler | house_energy_today |
 | Wallbox | kein belegter Wert im verwendeten lokalen Registerprofil | keine erfundene Ausgabe, kein Null-Ersatz |
 
 Leistungen sind W, Energien kWh. PV1–PV4 sind Kanal-/Stringwerte, keine Messung
@@ -58,22 +59,21 @@ Werte aus App/HASS werden nicht übernommen. Die Oberfläche nennt ausdrücklich
 unvollständige Tagesanteile. Sie dürfen nach bewusster Auswahl ausgegeben werden;
 auf der separaten Statusbasis /quality stehen Datum, Methode und day_complete.
 
-Native Zählerauflösung bleibt erhalten: Netz 0.01 kWh, System-PV und Batterie
-0.1 kWh. Drei angezeigte Nachkommastellen erzeugen keine höhere Messauflösung.
-Ein kleiner App-Tagesertrag wie 0.02 kWh lässt sich daraus nicht exakt nachbilden.
-Die Hausenergie ist eine Stichprobenintegration und keine geeichte Messung.
+Für das abgeglichene G3-T10-Profil: Netz und System-PV 0.01 kWh, Batterie
+und Inverter-PV 0.1 kWh. Drei angezeigte Nachkommastellen erzeugen keine höhere Messauflösung.
+Kleine PV-Differenzen ab 0.01 kWh sind damit darstellbar; die 0.1-kWh-Batteriezähler bleiben gröber aufgelöst.
+Die Hausenergie ist eine Bilanz der fünf beobachteten Tageszähler und keine separate geeichte Messung.
 Abtastung, Wandlungsverluste, Zählerrundung und Cloud-Auswertung können zu
 Abweichungen von der App führen. Keine exakte Identität wird behauptet.
 
 Zählerdifferenzen können Datenlücken innerhalb desselben Tages überbrücken,
-sofern der Zähler nicht zurückgesetzt wurde. Die Hausleistung wird nur über
-beobachtete, zeitlich zusammenhängende Intervalle integriert. Tagesgrenzen nutzen
+sofern der Zähler nicht zurückgesetzt wurde. Auch die Hausenergie kann nur auf bekannten Tagesanteilen aller fünf Zähler beruhen. Tagesgrenzen nutzen
 die lokale Zeitzone Europe/Berlin; ein über Mitternacht reichendes Messintervall
 wird anteilig zugeordnet. Große Lücken über Mitternacht erzeugen Teilwerte.
-Neustarts erhalten die gespeicherten Zählerstände; für die Hausintegration wird
-die fehlende Zeit nicht ergänzt und die Tagesvollständigkeit zurückgenommen.
+Neustarts erhalten die gespeicherten Zählerstände; Zählerdifferenzen können auch für die Hausbilanz
+Lücken desselben Tages überbrücken. Bei einer Lücke über Mitternacht bleibt der Tag unvollständig.
 Checkpoints liegen im bestehenden NVS-Bereich, etwa alle fünf Minuten. Bei
-Stromverlust können nicht gespeicherte Hausanteile fehlen. Ein geänderter konfigurierter Endpunkt
+Stromverlust bleiben Grenzen der Tageszuordnung und ungespeicherte Teilstände sichtbar. Ein geänderter konfigurierter Endpunkt
 oder eine andere PV-Meter-Rolle verwendet keine dazu unpassenden Checkpoints.
 
 Ein zusätzlicher Datumsschutz verhindert, dass am Tageswechsel noch der alte
@@ -132,3 +132,12 @@ ansonsten erfolgreichen Pflicht-Lesezyklus heraus; Build danach erneut erfolgrei
 Der Benutzer hat anschließend die Veröffentlichung als Stable 0.1.7 freigegeben.
 Der [Releaseumfang](stable-0.1.7.md) erhält alle bisherigen Einstellungen und
 Ausgabefreigaben; neue Ausgaben bleiben deaktiviert. OTA führt der Benutzer selbst aus.
+
+## Korrektur 0.1.9
+
+[Bestätigter Bild-/ESP-Abgleich, Formeln und Checkpointmigration](energy-scaling-house-0.1.9.md).
+PV 42 wird 4,2 kWh; Batterieentladung war bereits korrekt 2,1 kWh. Die
+neuen Skalen betreffen den System-PV-Zähler und dessen Tagesdelta gemeinsam.
+Hausenergie verwendet die Zählerbilanz, nicht mehr die frühere Hausleistungs-
+integration. Topics, Routenfreigaben, Konfiguration und App-unabhängige
+Beobachtungsgrenzen bleiben erhalten. Keine Änderung der allgemeinen Palette.

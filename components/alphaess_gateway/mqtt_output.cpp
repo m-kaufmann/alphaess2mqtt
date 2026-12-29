@@ -30,8 +30,11 @@ void Gateway::energy_tick_() {
       if (nvs_get_blob(handle,"energy_v1",&saved,&size)==ESP_OK && size==sizeof(saved) && saved.magic==0x41453231)
         day_energy_.restore(saved.day,saved.boiler,saved.puffer);
       telemetry::AlphaEnergyDisk alpha_saved; size=sizeof(alpha_saved);
-      if(nvs_get_blob(handle,"alpha_day_v1",&alpha_saved,&size)==ESP_OK && size==sizeof(alpha_saved))
-        alpha_day_energy_.restore(alpha_saved,alpha_energy_signature_);
+      for(const char *key:{"alpha_day_v2","alpha_day_v1"}) {
+        size=sizeof(alpha_saved);
+        if(nvs_get_blob(handle,key,&alpha_saved,&size)==ESP_OK && size==sizeof(alpha_saved) &&
+            alpha_day_energy_.restore(alpha_saved,alpha_energy_signature_)) break;
+      }
       nvs_close(handle);
     }
     energy_restored_=true;
@@ -46,8 +49,8 @@ void Gateway::energy_tick_() {
       time_valid?local.tm_hour*3600+local.tm_min*60+local.tm_sec:0,
       v.values[3],int(v.values[1]),config_.mqtt.boiler_relay,valid,uint32_t(config_.poll_seconds)*2000U+3000U);
   auto &alpha=views_[0];
-  std::array<double,6> input{}; uint32_t fresh=0;
-  for(unsigned n=0;n<6;++n) {
+  std::array<double,5> input{}; uint32_t fresh=0;
+  for(unsigned n=0;n<5;++n) {
     const unsigned source=telemetry::DAY_INPUTS[n]; input[n]=alpha.values[source];
     if(field_fresh_(alpha,source,now)) fresh|=1U<<n;
   }
@@ -58,7 +61,13 @@ void Gateway::energy_tick_() {
     alpha.valid&=~bit;
     if(date && alpha_day_energy_.day==date && (alpha_day_energy_.known&(1U<<n))) {
       alpha.values[field]=alpha_day_energy_.values[n]; alpha.known|=bit;
-      if(fresh&(1U<<n)) { alpha.valid|=bit; alpha.observed[field]=alpha.observed[telemetry::DAY_INPUTS[n]]; }
+      const bool current=n<5 ? bool(fresh&(1U<<n)) : (fresh&31U)==31U;
+      if(current) {
+        uint32_t age=0;
+        for(unsigned input_index=0;input_index<5;++input_index)
+          if(n==5 || n==input_index) age=std::max(age,uint32_t(now-alpha.observed[telemetry::DAY_INPUTS[input_index]]));
+        alpha.valid|=bit; alpha.observed[field]=now-age;
+      }
     } else alpha.known&=~bit;
   }
   if (date && uint32_t(now-energy_saved_at_)>=300000U) {
@@ -69,7 +78,7 @@ void Gateway::energy_tick_() {
       ok=nvs_set_blob(handle,"energy_v1",&saved,sizeof(saved))==ESP_OK;
       if(alpha_day_energy_.day && alpha_day_energy_.known) {
         const auto alpha_saved=alpha_day_energy_.checkpoint(alpha_energy_signature_);
-        ok=nvs_set_blob(handle,"alpha_day_v1",&alpha_saved,sizeof(alpha_saved))==ESP_OK && ok;
+        ok=nvs_set_blob(handle,"alpha_day_v2",&alpha_saved,sizeof(alpha_saved))==ESP_OK && ok;
       }
       ok=nvs_commit(handle)==ESP_OK && ok;
       nvs_close(handle);
@@ -138,7 +147,7 @@ void Gateway::mqtt_tick_() {
       if(n>=telemetry::PV_TODAY) {
         q["day_complete"]=bool(alpha_day_energy_.complete&(1U<<(n-telemetry::PV_TODAY)));
         q["day"]=alpha_day_energy_.day;
-        q["method"]=n==telemetry::HOUSE_TODAY ? "power_integration" : "counter_delta";
+        q["method"]=n==telemetry::HOUSE_TODAY ? "counter_balance" : "counter_delta";
       }
       if (views_[0].known&telemetry::bit(n)) q["age"]=uint32_t(now-views_[0].observed[n])/1000; else q["age"]=nullptr;
     }

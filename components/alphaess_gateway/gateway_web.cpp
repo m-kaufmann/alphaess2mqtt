@@ -288,7 +288,7 @@ std::string Gateway::status_json_() {
         q["valid"]=fresh;
         if(i==0 && n>=telemetry::PV_TODAY) {
           q["day_complete"]=bool(alpha_day_energy_.complete&(1U<<(n-telemetry::PV_TODAY)));
-          q["method"]=n==telemetry::HOUSE_TODAY ? "power_integration" : "counter_delta";
+          q["method"]=n==telemetry::HOUSE_TODAY ? "counter_balance" : "counter_delta";
         }
         if (v.known&telemetry::bit(n)) q["age_seconds"]=uint32_t(now-v.observed[n])/1000; else q["age_seconds"]=nullptr;
       }

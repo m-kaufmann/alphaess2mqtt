@@ -28,7 +28,7 @@ class Preview:
                                    interval=30, boiler_relay=0, alpha_base="", acthor_base="", acthor_topic="", status_base="")
         self.config["mqtt"]["routes"] = [{"id": key, "enabled": False, "topic": ""} for key in ['alphaess.grid_register_raw', 'alphaess.grid_power', 'alphaess.grid_import_energy', 'alphaess.grid_export_energy', 'alphaess.battery_soc', 'alphaess.battery_status', 'alphaess.battery_power', 'alphaess.battery_charge_energy', 'alphaess.battery_discharge_energy', 'alphaess.inverter_power', 'alphaess.pv1_power', 'alphaess.pv2_power', 'alphaess.pv3_power', 'alphaess.pv_meter_power', 'alphaess.inverter_pv_energy', 'alphaess.inverter_mode', 'alphaess.system_pv_energy', 'alphaess.system_fault', 'alphaess.pv_dc_power', 'alphaess.pv_total_power', 'alphaess.house_power', 'alphaess.pv4_power', 'alphaess.grid_import_power', 'alphaess.grid_export_power', 'alphaess.battery_charge_power', 'alphaess.battery_discharge_power', 'alphaess.pv_energy_today', 'alphaess.grid_import_energy_today', 'alphaess.grid_export_energy_today', 'alphaess.battery_charge_energy_today', 'alphaess.battery_discharge_energy_today', 'alphaess.house_energy_today', 'acthor.status_code', 'acthor.relay_state', 'acthor.load_state', 'acthor.power', 'acthor.solar_share', 'acthor.grid_share', 'acthor.boiler_power', 'acthor.puffer_power', 'acthor.boiler_energy_today', 'acthor.puffer_energy_today', 'acthor.oxolon_json']]
         self.mqtt_password = ""
-        self.current = "0.1.8"
+        self.current = "0.1.9"
         self.latest = ""
         self.install_started = None
         self.restart_until = 0
@@ -70,7 +70,7 @@ class Preview:
                 for key,q in device['quality'].items():
                     if key.endswith('_energy_today'):
                         q['day_complete']=False
-                        q['method']='power_integration' if key=='house_energy_today' else 'counter_delta'
+                        q['method']='counter_balance' if key=='house_energy_today' else 'counter_delta'
         return {"alphaess_energy": {"day": 20261227, "known": 63, "complete_mask": 0, "wallbox_available": False}, "preview": True, "name": self.config["name"], "revision": self.config["revision"], "csrf": TOKEN,
                 "device_id": "ALPHAESS-PREVIEW", "uptime_seconds": int(time.monotonic() - self.started),
                 "restarting": time.monotonic() < self.restart_until, "paused": self.install_started is not None,

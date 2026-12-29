@@ -41,3 +41,9 @@ der Projektübersicht entfernt. Herkunft und GPL-Hinweise bleiben erhalten.
 Der Änderungsumfang besteht ausschließlich aus README und diesem Bericht.
 Die GitHub-Kurzbeschreibung wurde auf den AlphaESS-/AC-THOR-Zweck korrigiert.
 Die öffentliche Nachprüfung erfolgt nach dem Dokumentationsmerge.
+
+## Abschluss der Firmwareintegration
+
+Auf ausdrücklichen Benutzerauftrag wurden PRs 1–4 in ihrer Reihenfolge nach main integriert. Der historische Bootstrap-Hinweis in der README wurde entfernt. Die Firmwaredateien bleiben bytegleich mit Stable-Tag v0.1.9 (e03e9e1a583d49e2fb7575e38c3c80c44b139e15); Unterschiede betreffen ausschließlich README und diesen Dokumentationsbericht. Keine Geräteupdates, keine Änderung an Einstellungen, Topics, MQTT-Freigaben, Stable-Manifest oder Release-Dateien. Die abschließende Hostprüfung und Main-CI werden im Integrationsbericht zu PR 4 zugeordnet.
+
+Vor dem letzten Merge erfolgreich geprüft: vollständige ASan/UBSan-Hostsuite, 25 HTTP-/TCP-/Proxy-/Codegeneratorprüfungen, Website und tatsächlicher ArduinoJson-v6/v7-Routenparser mit den bestehenden Abhängigkeiten. Firmwaredateien bytegleich zum freigegebenen Tag v0.1.9.
