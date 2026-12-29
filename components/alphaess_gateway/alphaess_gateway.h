@@ -17,6 +17,7 @@
 #include "firmware_policy.h"
 #include "alpha_profile.h"
 #include "day_energy.h"
+#include "alpha_day_energy.h"
 #include "mqtt_client.h"
 #ifdef USE_ALPHAESS2MQTT_UPDATE
 #include "esphome/components/http_request/update/http_request_update.h"
@@ -48,7 +49,7 @@ class Gateway : public PollingComponent, public AsyncWebHandler, public wifi::Wi
  protected:
   struct Snapshot {
     std::array<double, telemetry::COUNT> values{};
-    uint32_t valid=0, attempted=0;
+    uint32_t valid=0, attempted=0, required=0;
     modbus::TransportState state = modbus::TransportState::IO;
     uint8_t exception = 0;
     uint32_t generation = 0;
@@ -137,6 +138,8 @@ class Gateway : public PollingComponent, public AsyncWebHandler, public wifi::Wi
   uint32_t mqtt_seen_connection_=0, mqtt_next_start_=0, mqtt_last_publish_=0, mqtt_queued_=0, mqtt_dropped_=0;
   bool mqtt_started_=false;
   telemetry::DayEnergy day_energy_;
+  telemetry::AlphaDayEnergy alpha_day_energy_;
+  uint32_t alpha_energy_signature_=0;
   uint32_t energy_tick_at_=0, energy_saved_at_=0;
   bool energy_save_failed_=false, energy_restored_=false;
   static void mqtt_event_(void *arg, esp_event_base_t base, int32_t event, void *data);

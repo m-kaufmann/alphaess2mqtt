@@ -1,5 +1,6 @@
 #include "alphaess_gateway.h"
 #include "gateway_json.h"
+#include "route_config_json.h"
 #include "gateway_page.h"
 #include "gateway_icons.h"
 #include "esphome/components/wifi/wifi_component.h"
@@ -9,6 +10,7 @@
 #include "esp_system.h"
 #include "nvs.h"
 #include <cstdio>
+#include <ctime>
 
 namespace esphome::alphaess_gateway {
 namespace {
@@ -32,7 +34,7 @@ void Gateway::init_web_() {
   }
   nvs_handle_t handle;
   if (nvs_open("alphaess2mqtt", NVS_READONLY, &handle) == ESP_OK) {
-    for (const char *key:{"config_v6","config_v5","config_v4","config_v3","config_v2","config_v1"}) {
+    for (const char *key:{"config_v7","config_v6","config_v5","config_v4","config_v3","config_v2","config_v1"}) {
       size_t size=0;
       if (nvs_get_blob(handle,key,nullptr,&size)!=ESP_OK) continue;
       if (!size || size>web::HttpRequestBody::MAX_BYTES) { boot_message_="Gespeicherte Einrichtung ungueltig; vorheriger Stand oder Grundprofil aktiv"; continue; }
@@ -104,7 +106,7 @@ void Gateway::web_tick_() {
 
 std::string Gateway::config_json_(const web::Config &c, bool secrets) {
   return web::build_json([&](JsonObject r) {
-    r["schema"] = 6; r["acthor_http"] = c.acthor_http; r["revision"] = c.revision; r["name"] = c.name;
+    r["schema"] = 7; r["acthor_http"] = c.acthor_http; r["revision"] = c.revision; r["name"] = c.name;
     r["poll_seconds"] = c.poll_seconds; r["pv_meter_mode"]=c.pv_meter_mode; r["wifi_configured"] = c.wifi_configured;
     auto p=r["proxy"].to<JsonObject>(); p["enabled"]=c.proxy.enabled; p["port"]=c.proxy.port; p["client_ip"]=c.proxy.client_ip;
     auto m=r["mqtt"].to<JsonObject>();
@@ -138,7 +140,7 @@ bool Gateway::decode_config_(const std::string &body, const web::Config &old,
   out = old;
   const bool parsed = json::parse_json(body, [&](JsonObject r) {
     if (!keys(r, std::array{"schema", "revision", "name", "poll_seconds", "wifi_configured", "wifi", "alphaess", "acthor", "mqtt", "pv_meter_mode", "proxy", "acthor_http"}) ||
-        !r["schema"].is<unsigned>() || (r["schema"].as<unsigned>() < 1 || r["schema"].as<unsigned>() > 6) ||
+        !r["schema"].is<unsigned>() || (r["schema"].as<unsigned>() < 1 || r["schema"].as<unsigned>() > 7) ||
         !r["revision"].is<uint32_t>() || !r["name"].is<const char *>() ||
         !r["poll_seconds"].is<uint16_t>() || !r["wifi_configured"].is<bool>() ||
         !r["wifi"].is<JsonArray>() || r["wifi"].size() != 2) return false;
@@ -166,14 +168,7 @@ bool Gateway::decode_config_(const std::string &body, const web::Config &old,
       target.acthor_base=r["schema"].as<unsigned>()>=6 ? web::normalize_base(m["acthor_base"].as<std::string>()) : std::string();
       target.routes_configured=r["schema"].as<unsigned>()>=5;
       if(target.routes_configured) {
-        if(!m["routes"].is<JsonArray>() || m["routes"].size()!=web::ROUTE_COUNT) return false;
-        for(unsigned n=0;n<web::ROUTE_COUNT;++n) {
-          auto row=m["routes"][n];
-          if(!row.is<JsonObject>() || !keys(row.as<JsonObject>(),std::array{"id","enabled","topic"}) ||
-             !row["id"].is<const char *>() || row["id"].as<std::string>()!=web::route_id(n) ||
-             !row["enabled"].is<bool>() || !row["topic"].is<const char *>()) return false;
-          target.routes[n]={row["enabled"].as<bool>(),row["topic"].as<std::string>()};
-        }
+        if(!web::read_routes(m["routes"],r["schema"].as<unsigned>(),target)) return false;
       }
       target.enabled=m["enabled"]; target.tls=m["tls"]; target.port=m["port"]; target.interval=m["interval"]; target.boiler_relay=m["boiler_relay"];
       target.host=m["host"].as<std::string>(); target.username=m["username"].as<std::string>();
@@ -221,7 +216,7 @@ bool Gateway::save_config_(const web::Config &config) {
   if (body.empty() || body.size() > web::HttpRequestBody::MAX_BYTES) return false;
   nvs_handle_t handle;
   if (nvs_open("alphaess2mqtt", NVS_READWRITE, &handle) != ESP_OK) return false;
-  const bool saved = nvs_set_blob(handle, "config_v6", body.data(), body.size()) == ESP_OK && nvs_commit(handle) == ESP_OK;
+  const bool saved = nvs_set_blob(handle, "config_v7", body.data(), body.size()) == ESP_OK && nvs_commit(handle) == ESP_OK;
   nvs_close(handle);
   return saved;
 }
@@ -229,6 +224,9 @@ bool Gateway::save_config_(const web::Config &config) {
 std::string Gateway::status_json_() {
   xSemaphoreTake(web_mutex_, portMAX_DELAY);
   const uint32_t now = millis();
+  const auto wall=std::time(nullptr); std::tm local{};
+  const uint32_t alpha_date=wall>=1700000000 && localtime_r(&wall,&local) ?
+      uint32_t((local.tm_year+1900)*10000+(local.tm_mon+1)*100+local.tm_mday) : 0;
   const auto result = web::build_json([&](JsonObject r) {
     r["name"] = config_.name; r["revision"] = config_.revision; r["csrf"] = csrf_;
     r["device_id"] = get_mac_address(); r["uptime_seconds"] = now / 1000;
@@ -255,6 +253,10 @@ std::string Gateway::status_json_() {
     mqtt["message"]=!config_.mqtt.enabled?"Deaktiviert":mqtt_connected_.load()?"Verbunden; nur Ausgabe":"Warte auf Broker/WLAN/Uhrzeit";
     auto energy=r["acthor_energy"].to<JsonObject>(); energy["day"]=day_energy_.day; energy["complete"]=day_energy_.complete;
     energy["boiler"]=day_energy_.boiler; energy["puffer"]=day_energy_.puffer; energy["save_failed"]=energy_save_failed_;
+    auto alpha_energy=r["alphaess_energy"].to<JsonObject>();
+    alpha_energy["day"]=alpha_day_energy_.day; alpha_energy["known"]=alpha_day_energy_.known;
+    alpha_energy["complete_mask"]=alpha_day_energy_.complete; alpha_energy["save_failed"]=energy_save_failed_;
+    alpha_energy["wallbox_available"]=false;
     auto devices = r["devices"].to<JsonArray>();
     for (unsigned i = 0; i < 2; ++i) {
       const auto &v = views_[i]; const auto &e = config_.endpoints[i];
@@ -280,9 +282,13 @@ std::string Gateway::status_json_() {
         const char *key=i==0 ? telemetry::NAMES[n] : names[n];
         if (v.known&telemetry::bit(n)) values[key]=v.values[n]; else values[key]=nullptr;
         auto q=quality[key].to<JsonObject>();
-        const bool fresh=field_fresh_(v,n,now); any_fresh|=fresh;
+        const bool fresh=field_fresh_(v,n,now) && (i!=0 || n<telemetry::PV_TODAY || (alpha_date && alpha_day_energy_.day==alpha_date)); any_fresh|=fresh;
         if (n<(i==0 ? telemetry::PV_DC : 6U)) complete&=fresh;
         q["valid"]=fresh;
+        if(i==0 && n>=telemetry::PV_TODAY) {
+          q["day_complete"]=bool(alpha_day_energy_.complete&(1U<<(n-telemetry::PV_TODAY)));
+          q["method"]=n==telemetry::HOUSE_TODAY ? "power_integration" : "counter_delta";
+        }
         if (v.known&telemetry::bit(n)) q["age_seconds"]=uint32_t(now-v.observed[n])/1000; else q["age_seconds"]=nullptr;
       }
       d["fresh"]=any_fresh;

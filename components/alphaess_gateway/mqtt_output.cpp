@@ -22,11 +22,16 @@ void Gateway::energy_tick_() {
   energy_tick_at_=now;
   xSemaphoreTake(web_mutex_,portMAX_DELAY);
   if (!energy_restored_) {
+    alpha_energy_signature_=telemetry::energy_source_signature(config_.endpoints[0].host+":"+
+        std::to_string(config_.endpoints[0].port)+":"+std::to_string(config_.endpoints[0].unit)+":"+std::to_string(config_.pv_meter_mode));
     nvs_handle_t handle;
     if (nvs_open("alphaess2mqtt",NVS_READONLY,&handle)==ESP_OK) {
       telemetry::EnergyDisk saved; size_t size=sizeof(saved);
       if (nvs_get_blob(handle,"energy_v1",&saved,&size)==ESP_OK && size==sizeof(saved) && saved.magic==0x41453231)
         day_energy_.restore(saved.day,saved.boiler,saved.puffer);
+      telemetry::AlphaEnergyDisk alpha_saved; size=sizeof(alpha_saved);
+      if(nvs_get_blob(handle,"alpha_day_v1",&alpha_saved,&size)==ESP_OK && size==sizeof(alpha_saved))
+        alpha_day_energy_.restore(alpha_saved,alpha_energy_signature_);
       nvs_close(handle);
     }
     energy_restored_=true;
@@ -40,12 +45,33 @@ void Gateway::energy_tick_() {
   day_energy_.observe(uint64_t(esp_timer_get_time()/1000),wall,date,
       time_valid?local.tm_hour*3600+local.tm_min*60+local.tm_sec:0,
       v.values[3],int(v.values[1]),config_.mqtt.boiler_relay,valid,uint32_t(config_.poll_seconds)*2000U+3000U);
+  auto &alpha=views_[0];
+  std::array<double,6> input{}; uint32_t fresh=0;
+  for(unsigned n=0;n<6;++n) {
+    const unsigned source=telemetry::DAY_INPUTS[n]; input[n]=alpha.values[source];
+    if(field_fresh_(alpha,source,now)) fresh|=1U<<n;
+  }
+  alpha_day_energy_.observe(uint64_t(esp_timer_get_time()/1000),wall,date,
+      time_valid?local.tm_hour*3600+local.tm_min*60+local.tm_sec:0,input,fresh,uint32_t(config_.poll_seconds)*2000U+3000U);
+  for(unsigned n=0;n<6;++n) {
+    const unsigned field=telemetry::DAY_FIELDS[n]; const uint32_t bit=telemetry::bit(field);
+    alpha.valid&=~bit;
+    if(date && alpha_day_energy_.day==date && (alpha_day_energy_.known&(1U<<n))) {
+      alpha.values[field]=alpha_day_energy_.values[n]; alpha.known|=bit;
+      if(fresh&(1U<<n)) { alpha.valid|=bit; alpha.observed[field]=alpha.observed[telemetry::DAY_INPUTS[n]]; }
+    } else alpha.known&=~bit;
+  }
   if (date && uint32_t(now-energy_saved_at_)>=300000U) {
     telemetry::EnergyDisk saved; saved.day=day_energy_.day; saved.boiler=day_energy_.boiler; saved.puffer=day_energy_.puffer;
     nvs_handle_t handle;
     bool ok=false;
     if (nvs_open("alphaess2mqtt",NVS_READWRITE,&handle)==ESP_OK) {
-      ok=nvs_set_blob(handle,"energy_v1",&saved,sizeof(saved))==ESP_OK && nvs_commit(handle)==ESP_OK;
+      ok=nvs_set_blob(handle,"energy_v1",&saved,sizeof(saved))==ESP_OK;
+      if(alpha_day_energy_.day && alpha_day_energy_.known) {
+        const auto alpha_saved=alpha_day_energy_.checkpoint(alpha_energy_signature_);
+        ok=nvs_set_blob(handle,"alpha_day_v1",&alpha_saved,sizeof(alpha_saved))==ESP_OK && ok;
+      }
+      ok=nvs_commit(handle)==ESP_OK && ok;
       nvs_close(handle);
     }
     energy_save_failed_=!ok; energy_saved_at_=now;
@@ -98,7 +124,10 @@ void Gateway::mqtt_tick_() {
   if (wall>=1700000000 && localtime_r(&wall,&local)) std::strftime(stamp,sizeof(stamp),"%Y-%m-%d %H:%M:%S",&local);
   uint32_t acthor_fields=0;
   for(unsigned n=0;n<6;++n) if(field_fresh_(views_[1],n,now)) acthor_fields|=telemetry::bit(n);
-  auto output=telemetry::messages(m,views_[0].values,alpha_valid,views_[1].values,acthor_valid,day_energy_,stamp,acthor_fields);
+  const uint32_t alpha_date=stamp[0] ? uint32_t((local.tm_year+1900)*10000+(local.tm_mon+1)*100+local.tm_mday) : 0;
+  if(!alpha_date || alpha_day_energy_.day!=alpha_date)
+    for(unsigned n=telemetry::PV_TODAY;n<telemetry::COUNT;++n) alpha_valid&=~telemetry::bit(n);
+  auto output=telemetry::messages(m,views_[0].values,alpha_valid,views_[1].values,acthor_valid,day_energy_,stamp,acthor_fields,alpha_day_energy_.day);
   const auto quality=web::build_json([&](JsonObject r) {
     r["timestamp"]=stamp; r["acthor_valid"]=acthor_valid; r["day"]=day_energy_.day; r["day_complete"]=day_energy_.complete;
     r["boiler_energy_observed"]=day_energy_.boiler; r["puffer_energy_observed"]=day_energy_.puffer;
@@ -106,6 +135,11 @@ void Gateway::mqtt_tick_() {
     auto a=r["alphaess"].to<JsonObject>();
     for (unsigned n=0;n<telemetry::COUNT;++n) {
       auto q=a[telemetry::NAMES[n]].to<JsonObject>(); q["valid"]=bool(alpha_valid&telemetry::bit(n));
+      if(n>=telemetry::PV_TODAY) {
+        q["day_complete"]=bool(alpha_day_energy_.complete&(1U<<(n-telemetry::PV_TODAY)));
+        q["day"]=alpha_day_energy_.day;
+        q["method"]=n==telemetry::HOUSE_TODAY ? "power_integration" : "counter_delta";
+      }
       if (views_[0].known&telemetry::bit(n)) q["age"]=uint32_t(now-views_[0].observed[n])/1000; else q["age"]=nullptr;
     }
   });

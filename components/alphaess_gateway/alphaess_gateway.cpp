@@ -90,12 +90,13 @@ void Gateway::worker_(unsigned index) {
         const auto group=telemetry::GROUPS[cursor];
         cursor=(cursor+1)%telemetry::GROUPS.size();
         snapshot.attempted|=telemetry::fields(group);
+        if(!group.optional) snapshot.required|=telemetry::fields(group);
         const auto result=modbus::read_holding(endpoint.host.c_str(),endpoint.port,
             {++transaction,endpoint.unit,group.address,group.quantity},std::min(deadline,modbus::monotonic_ms()+1000U));
         if (result.state==modbus::TransportState::OK) snapshot.valid|=telemetry::decode(group,result.words.data(),snapshot.values);
-        else { snapshot.state=result.state; snapshot.exception=result.exception; }
+        else if(!group.optional) { snapshot.state=result.state; snapshot.exception=result.exception; }
       }
-      if (snapshot.valid==snapshot.attempted && snapshot.attempted) snapshot.state=modbus::TransportState::OK;
+      if ((snapshot.valid&snapshot.required)==snapshot.required && snapshot.required) snapshot.state=modbus::TransportState::OK;
     } else if (acthor_http_) {
       snapshot.attempted=0x3f;
       auto response=acthor::read_http(endpoint.host.c_str(),endpoint.port,deadline);
@@ -164,22 +165,22 @@ void Gateway::publish_(unsigned index, const Snapshot &snapshot) {
   if (index==0) {
     uint32_t fresh=0;
     for (unsigned n=0;n<telemetry::PV_DC;++n) if (field_fresh_(v,n,now)) fresh|=telemetry::bit(n);
-    v.valid&=~(telemetry::bit(telemetry::PV_DC)|telemetry::bit(telemetry::PV_TOTAL)|telemetry::bit(telemetry::HOUSE));
-    const uint32_t derived=telemetry::derive(v.values,fresh,config_.pv_meter_mode)&~fresh;
+    if(field_fresh_(v,telemetry::PV4,now)) fresh|=telemetry::bit(telemetry::PV4);
+    for(unsigned n=telemetry::PV_DC;n<telemetry::COUNT;++n) if(n!=telemetry::PV4) v.valid&=~telemetry::bit(n);
+    const uint32_t derived=telemetry::derive(v.values,fresh,config_.pv_meter_mode,bool(v.known&telemetry::bit(telemetry::PV4)))&~fresh;
     v.valid|=derived; v.known|=derived;
     for (unsigned n=telemetry::PV_DC;n<telemetry::COUNT;++n) if (derived&telemetry::bit(n)) {
       uint32_t age=0;
-      if (n==telemetry::PV_DC || n==telemetry::PV_TOTAL)
-        for (unsigned input:{telemetry::PV1,telemetry::PV2,telemetry::PV3}) age=std::max(age,uint32_t(now-v.observed[input]));
-      if (n==telemetry::HOUSE)
-        for (unsigned input:{telemetry::GRID,telemetry::INV_POWER}) age=std::max(age,uint32_t(now-v.observed[input]));
-      if (n!=telemetry::PV_DC && config_.pv_meter_mode>=2) age=std::max(age,uint32_t(now-v.observed[telemetry::PV_METER]));
+      const uint32_t inputs=telemetry::derived_inputs(n,config_.pv_meter_mode,bool(fresh&telemetry::bit(telemetry::PV4)));
+      for(unsigned input=0;input<telemetry::COUNT;++input)
+        if(inputs&telemetry::bit(input)) age=std::max(age,uint32_t(now-v.observed[input]));
       v.observed[n]=now-age;
     }
   }
   v.connected=accepted!=0;
   if (accepted) { v.have_values=true; v.last_ok_ms=now; }
-  const bool all=accepted==snapshot.attempted && accepted;
+  const uint32_t required=snapshot.required ? snapshot.required : snapshot.attempted;
+  const bool all=required && (accepted&required)==required;
   if (all) ++v.successes; else ++v.failures;
   v.message=all ? "Lesezyklus erfolgreich" : accepted ? "Teilweise gueltig; einzelne Messwerte fehlen" : snapshot.detail ? snapshot.detail : "Keine gueltigen Register im Lesezyklus";
   const auto values=v.values;

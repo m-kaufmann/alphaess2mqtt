@@ -24,7 +24,7 @@ def endpoint_schema(unit, fields, port=502):
         options = {"accuracy_decimals": 0}
         if watts:
             options.update(unit_of_measurement="W", device_class="power", state_class="measurement")
-        elif key.endswith("_energy"):
+        elif key.endswith("_energy") or key.endswith("_energy_today"):
             options.update(unit_of_measurement="kWh", device_class="energy", state_class="total_increasing", accuracy_decimals=3)
         elif key == "battery_soc":
             options.update(unit_of_measurement="%", device_class="battery", state_class="measurement", accuracy_decimals=1)
@@ -32,13 +32,40 @@ def endpoint_schema(unit, fields, port=502):
     return cv.Schema(values)
 
 
-ALPHA_FIELDS = {"grid_register_raw": False, "grid_power": True, "grid_import_energy": False,
-                "grid_export_energy": False, "battery_soc": False, "battery_status": False,
-                "battery_power": True, "battery_charge_energy": False, "battery_discharge_energy": False,
-                "inverter_power": True, "pv1_power": True, "pv2_power": True, "pv3_power": True,
-                "pv_meter_power": True, "inverter_pv_energy": False, "inverter_mode": False,
-                "system_pv_energy": False, "system_fault": False, "pv_dc_power": True,
-                "pv_total_power": True, "house_power": True}
+ALPHA_FIELDS = {
+    'grid_register_raw': False,
+    'grid_power': True,
+    'grid_import_energy': False,
+    'grid_export_energy': False,
+    'battery_soc': False,
+    'battery_status': False,
+    'battery_power': True,
+    'battery_charge_energy': False,
+    'battery_discharge_energy': False,
+    'inverter_power': True,
+    'pv1_power': True,
+    'pv2_power': True,
+    'pv3_power': True,
+    'pv_meter_power': True,
+    'inverter_pv_energy': False,
+    'inverter_mode': False,
+    'system_pv_energy': False,
+    'system_fault': False,
+    'pv_dc_power': True,
+    'pv_total_power': True,
+    'house_power': True,
+    'pv4_power': True,
+    'grid_import_power': True,
+    'grid_export_power': True,
+    'battery_charge_power': True,
+    'battery_discharge_power': True,
+    'pv_energy_today': False,
+    'grid_import_energy_today': False,
+    'grid_export_energy_today': False,
+    'battery_charge_energy_today': False,
+    'battery_discharge_energy_today': False,
+    'house_energy_today': False,
+}
 ACTHOR_FIELDS = {"status_code": False, "relay_state": False, "load_state": False,
                  "power": True, "solar_share": True, "grid_share": True}
 

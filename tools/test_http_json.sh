@@ -15,3 +15,7 @@ trap 'rm -rf "$task_build"' EXIT
 "${CXX:-clang++}" -std=c++17 -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer \
   -I components/alphaess_gateway -isystem "$json_include" tests/acthor_json_test.cpp -o "$task_build/json-test"
 "$task_build/json-test"
+
+"${CXX:-clang++}" -std=c++17 -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer \
+  -I components/alphaess_gateway -isystem "$json_include" tests/routes_json_test.cpp -o "$task_build/routes-test"
+"$task_build/routes-test"

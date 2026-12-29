@@ -34,14 +34,16 @@ void Gateway::alpha_proxy_() {
     if (!gate()) { server.reset(); pending=false; continue; }
     if (pending && modbus::monotonic_ms()<deadline && fairness.internal_turn(external,pending)) {
       const auto group=telemetry::GROUPS[cursor]; cursor=(cursor+1)%telemetry::GROUPS.size();
-      snapshot.attempted|=telemetry::fields(group); ++groups;
+      snapshot.attempted|=telemetry::fields(group);
+      if(!group.optional) snapshot.required|=telemetry::fields(group);
+      ++groups;
       const auto result=server->read_internal({0,endpoint.unit,group.address,group.quantity},
           std::min(deadline,modbus::monotonic_ms()+1000U),gate);
       if (result.state==modbus::TransportState::OK) snapshot.valid|=telemetry::decode(group,result.words.data(),snapshot.values);
-      else { snapshot.state=result.state; snapshot.exception=result.exception; }
+      else if(!group.optional) { snapshot.state=result.state; snapshot.exception=result.exception; }
     }
     if (pending && (groups==telemetry::GROUPS.size() || modbus::monotonic_ms()>=deadline)) {
-      if (snapshot.valid && snapshot.valid==snapshot.attempted) snapshot.state=modbus::TransportState::OK;
+      if (snapshot.required && (snapshot.valid&snapshot.required)==snapshot.required) snapshot.state=modbus::TransportState::OK;
       snapshot.duration_ms=uint32_t(modbus::monotonic_ms()-(deadline-3000U));
       if (gate()) xQueueOverwrite(endpoint.snapshots,&snapshot);
       pending=false;
