@@ -15,11 +15,10 @@ Die Geräteschnittstellen werden ausschließlich lesend verwendet.
 - [Freigegebener AlphaESS-Quellcode im Tag v0.1.9](https://github.com/m-kaufmann/alphaess2mqtt/tree/v0.1.9)
 - [Änderungsprotokoll der AlphaESS-Firmware](https://github.com/m-kaufmann/alphaess2mqtt/blob/v0.1.9/CHANGELOG.md)
 
-**Für Firmware-Builds den Tag `v0.1.9` verwenden.** Die funktionale
-AlphaESS-Entwicklung liegt derzeit in den separaten Firmware-PRs;
-`main` enthält noch den historischen Bootstrap-Code. Die Links und die
-Buildanleitung dieser Übersicht führen deshalb gezielt zum freigegebenen
-AlphaESS-Stand.
+**Die freigegebene Firmware ist Stable 0.1.9.** Die Links und die
+Buildanleitung dieser Übersicht beziehen sich auf den unveränderlichen
+AlphaESS-Tag `v0.1.9`. Der Hauptbranch führt die zusammengeführten
+AlphaESS-Entwicklungsstände fort.
 
 ## Funktionen
 

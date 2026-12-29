@@ -1,21 +1,20 @@
-# Fremdkomponenten und Lizenzstand
+# Quellen und Fremdkomponenten
 
-Die Quellfassung enthält eigene Gateway-Komponenten und Testadapter. Die Firmwaredownloads enthalten zusätzlich das Inventar und die ursprünglichen Lizenz-/Copyrighttexte aus dem tatsächlich aufgelösten Build. Maßgeblich sind `build.json`, `dependencies.lock`, `licenses.tar.gz` und `corresponding-sources.tar.gz` des jeweiligen Releases. Diese Übersicht ersetzt die dort enthaltenen Einzeltexte nicht.
+Projektlizenz: GPLv3, siehe LICENSE. Die ursprünglichen Fremdlizenzen bleiben
+wirksam; diese Übersicht ersetzt kein Inventar eines späteren Firmwarepakets.
 
-| Bestandteil | Lizenzgrundlage / Rolle |
-|---|---|
-| ESPHome 2026.10.1 | Runtime/C++ GPLv3; Python und übrige Teile MIT. https://github.com/esphome/esphome/blob/2026.10.1/LICENSE |
-| ESP-IDF 5.5.6 | Überwiegend Apache-2.0 mit eigenen Drittkomponenten. Tatsächlich aufgelöste Version und Komponenten stehen im Release. https://github.com/espressif/esp-idf/blob/master/docs/en/COPYRIGHT.rst |
-| espressif/expat 2.9.0 | Expat/MIT; XML-Parser. https://github.com/libexpat/libexpat/blob/R_2_9_0/expat/COPYING |
-| Mbed TLS, MQTT, FreeRTOS und Web-/JSON-Abhängigkeiten | Bestandteil bzw. Abhängigkeiten des aufgelösten Builds; Versionen und Einzel-Lizenztexte werden im jeweiligen Download mitgeliefert. |
+- Ausgangshistorie, OTA-Policy sowie generische JSON-/HTTP-Body- und
+  Web-OTA-Hilfen: FRITZ2MQTT von m-kaufmann, Commit
+  05e19e096f2761c49824ff9ab40f7542c2f7247d, GPLv3. Die Policy wurde auf die
+  eigene Projektquelle angepasst. Die eigene Website verwendet dessen
+  Gestaltung als Vorlage. Keine FRITZ-Gerätesteuerung wird gebaut.
+- components/http_request: ESPHome 2026.10.1, ursprüngliche kombinierte
+  GPL-3.0/MIT-Lizenz in diesem Verzeichnis; lokale Korrekturen und Herkunft in
+  dessen UPSTREAM.md. Übernommen aus dem genannten FRITZ2MQTT-Stand.
+- ESPHome 2026.10.1 / ESP-IDF und deren tatsächlich aufgelöste Bestandteile:
+  Maßgeblich sind die ursprünglichen Lizenztexte des jeweiligen Builds.
+  Das vollständige Inventar, passende Quellen und Buildinformationen sind vor
+  einem Firmwaredownload bzw. Release zusammenzustellen.
 
-Kein Hersteller-Firmwarecode der FRITZ!Box wird mitgeliefert. Das Gateway nutzt deren AHA-HTTP-Schnittstelle. Herstellernamen bezeichnen kompatible Geräte.
-
-Jeder künftige Firmwaredownload benötigt den entsprechenden vollständigen Quellstand, erforderliche Buildskripte und Konfiguration sowie die Lizenz-/Urheberhinweise der enthaltenen Bestandteile. Das Root-LICENSE überschreibt keine Fremdlizenzen.
-
-## Lokale HTTP-Komponente ab 0.1.19
-
-`components/http_request` stammt aus ESPHome 2026.10.1. Lokale Änderungen schließen den HTTP-Container bei einem fehlgeschlagenen
-OTA-Download und ergänzen im IDF-Backend ein gemeinsames Zeitbudget sowie
-zuverlässige Clientbereinigung; Einzelheiten stehen in dessen UPSTREAM.md. Die ursprünglichen Lizenzbedingungen von
-ESPHome gelten weiterhin. Der Quelltext ist Bestandteil dieses Repositorys.
+Herstellerunterlagen werden verlinkt; kein Hersteller-Firmwarecode wird
+übernommen. Namen AlphaESS und my-PV bezeichnen kompatible Geräte.

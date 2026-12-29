@@ -16,9 +16,9 @@ body:
     attributes:
       label: ESP-Board und Flashgröße
   - type: input
-    id: fritz
+    id: devices
     attributes:
-      label: FRITZ!Box-Modell und FRITZ!OS-Version
+      label: AlphaESS-/AC-THOR-Modell, Firmware und Proxy-Betriebsart
   - type: textarea
     id: reproduce
     attributes:

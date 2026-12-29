@@ -1,0 +1,138 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const html=fs.readFileSync('components/alphaess_gateway/gateway.html','utf8');
+const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+const sandbox={module:{exports:{}},TextEncoder};
+new vm.Script(script).runInNewContext(sandbox);
+const {value,age,ipv4,validConfig,deviceState,canInstall,installationResult,validMqtt,validProxy}=sandbox.module.exports;
+assert.equal(value(0,'W'),'0 W');assert.equal(value(null,'W'),'—');assert.equal(value(NaN),'—');
+assert.equal(age(null),'noch keine erfolgreiche Abfrage');assert.equal(age(0),'vor 0 s');
+assert.equal(deviceState({configured:true,fresh:false,age_seconds:20}),'Veraltet');
+assert.equal(deviceState({configured:true,fresh:false,age_seconds:null}),'Keine aktuellen Daten');
+assert.equal(deviceState({configured:false}),'Nicht eingerichtet');
+assert(ipv4('192.0.2.1'));assert(!ipv4('192.0.2.1:502'));assert(!ipv4('192.00.2.1'));
+const config={name:'Gateway',poll_seconds:5,wifi:[{ssid:'',password:'',open:false},{ssid:'',password:'',open:false}],alphaess:{host:'192.0.2.1',port:502,unit_id:85},acthor:{host:'192.0.2.2',port:502,unit_id:1}};
+assert(validConfig(config));config.alphaess.unit_id=248;assert(!validConfig(config));config.alphaess.unit_id=85;
+config.wifi[0]={ssid:'New network',password:'',open:false};assert(!validConfig(config));
+assert(validConfig(config,{wifi:[{ssid:'New network',password_set:true},{}]}));
+config.wifi[0].password='short';assert(!validConfig(config));config.wifi[0].password='example-password';assert(validConfig(config));
+const firmware={enabled:true,can_install:true,failed:false,checking:false,installing:false};
+assert(!canInstall(firmware,false,false,false));assert(canInstall(firmware,true,false,false));
+assert(!canInstall(firmware,true,true,false));assert(!canInstall(firmware,true,false,true));
+for(const flag of ['failed','checking','installing'])assert(!canInstall({...firmware,[flag]:true},true,false,false));
+const install={device:'test-device',target:'0.1.1'};
+assert.equal(installationResult(install,{device:'test-device',current:'0.1.1',installing:false}),'complete');
+assert.equal(installationResult(install,{device:'other-device',current:'0.1.1',installing:false}),'different');
+assert.equal(installationResult(install,{device:'test-device',current:'0.1.0',failed:true,installing:false}),'failed');
+assert.equal(installationResult(install,{device:'test-device',current:'0.1.0',failed:true,installing:true}),'pending');
+assert.equal(installationResult(install,null),'pending');
+assert.equal(value(62.5,'%'),'62,5 %');
+assert.equal(value(1.234,'kWh'),'1,234 kWh');
+assert.equal(deviceState({configured:true,fresh:true,complete:false}),'Teilweise aktuell');
+const mqtt={enabled:true,host:'broker.example',port:8883,tls:true,username:'',password:'',clear_password:false,interval:30,boiler_relay:0,alpha_base:'oxolon/L/30/alphaess',acthor_topic:'',status_base:'oxolon/L/30/gateway'};
+assert(validMqtt(mqtt));
+assert(!validMqtt({...mqtt,alpha_base:'oxolon/#'}));
+assert(!validMqtt({...mqtt,status_base:''}));
+assert(!validMqtt({...mqtt,host:'other.example'},{...mqtt,password_set:true}));
+assert(validMqtt({...mqtt,host:'other.example',clear_password:true},{...mqtt,password_set:true}));
+const proxyConfig={alphaess:{host:'192.0.2.10',via_proxy:false},acthor:{host:'192.0.2.20'},proxy:{enabled:true,port:502,client_ip:'192.0.2.20'}};
+assert(validProxy(proxyConfig));
+assert(!validProxy({...proxyConfig,alphaess:{host:'192.0.2.10',via_proxy:true}}));
+assert(!validProxy({...proxyConfig,proxy:{...proxyConfig.proxy,port:80}}));
+assert(!validProxy({...proxyConfig,proxy:{...proxyConfig.proxy,client_ip:'192.0.2.10'}}));
+assert(validProxy({...proxyConfig,proxy:{...proxyConfig.proxy,enabled:false,client_ip:''}}));
+console.log('Website syntax, unknown/zero values, freshness, configuration and update confirmation tests passed');
+
+const httpHelpers=sandbox.module.exports;
+assert(httpHelpers.validActhor({...config,acthor_http:true}));
+assert(!httpHelpers.validActhor({...config,acthor_http:true,acthor:{...config.acthor,via_proxy:true}}));
+assert(!httpHelpers.validActhor({...config,acthor_http:'http'}));
+assert.equal(httpHelpers.transportPort(502,true),80);
+assert.equal(httpHelpers.transportPort(80,false),502);
+assert.equal(httpHelpers.transportPort(8080,true),8080);
+assert.equal(httpHelpers.protocolLabel({protocol:'http'}),'HTTP · GET /data.jsn');
+assert.equal(httpHelpers.loadLabel(2),'L1 aus · L2 ein · L3 aus');
+assert.equal(httpHelpers.loadLabel(null),'—');
+
+const routes=Array.from({length:32},(_,i)=>({id:'alphaess.'+i,enabled:i===0,topic:i===0?'test/value':''}));
+assert(validMqtt({...mqtt,routes}));
+assert(!validMqtt({...mqtt,routes:routes.map((r,i)=>i===1?{...r,enabled:true,topic:'test/value'}:r)}));
+assert(!validMqtt({...mqtt,routes:routes.map((r,i)=>i===0?{...r,topic:mqtt.status_base+'/quality'}:r)}));
+assert(!validMqtt({...mqtt,routes:routes.map(r=>({...r,enabled:false}))}));
+assert(validMqtt({...mqtt,enabled:false,routes:routes.map(r=>({...r,enabled:false}))}));
+
+const reading=sandbox.module.exports.routeReading;
+const live={mqtt:{enabled:false},devices:[{id:'alphaess',values:{grid_power:0,battery_soc:20.4,grid_import_energy:1234.56},quality:{grid_power:{valid:true,age_seconds:2},battery_soc:{valid:true,age_seconds:2},grid_import_energy:{valid:true,age_seconds:3}}},{id:'acthor',values:{power:1240,relay_state:0,load_state:7},quality:{power:{valid:true,age_seconds:2},relay_state:{valid:true,age_seconds:3},load_state:{valid:true,age_seconds:2}}}],acthor_energy:{day:20261226,complete:false,boiler:.2,puffer:1.4}};
+assert.equal(reading('alphaess.grid_power',live,true,0).text,'0 W');
+assert(reading('alphaess.grid_power',live,true,0).valid); // No MQTT connection needed.
+assert.equal(reading('alphaess.battery_soc',live,true,0).text,'20,4 %');
+assert.equal(reading('alphaess.grid_import_energy',live,true,0).text,'1.234,56 kWh');
+assert.equal(reading('alphaess.house_power',live,true,0).text,'—');
+assert(!reading('alphaess.house_power',live,true,0).valid);
+assert.equal(reading('acthor.boiler_power',live,true,0).text,'1.240 W');
+assert.equal(reading('acthor.puffer_power',live,true,0).text,'0 W');
+assert.equal(reading('acthor.boiler_power',live,true,1).text,'0 W');
+assert.equal(reading('acthor.puffer_power',live,true,1).text,'1.240 W');
+assert.match(reading('acthor.boiler_power',live,true,0).note,/vor 3 s/);
+assert(!reading('acthor.boiler_energy_today',live,true,0).valid);
+assert.equal(reading('acthor.boiler_energy_today',live,true,0).text,'0,2 kWh');
+assert.match(reading('acthor.boiler_energy_today',live,true,0).note,/unvollständig/);
+assert(reading('acthor.oxolon_json',live,true,0).text.includes('kWh'));
+assert.match(reading('acthor.oxolon_json',live,true,0).note,/beobachtete Tagesanteile/);
+live.acthor_energy.complete=true;
+assert(reading('acthor.boiler_energy_today',live,true,0).valid);
+assert.match(reading('acthor.oxolon_json',live,true,0).text,/0,2 kWh/);
+assert(!reading('alphaess.grid_power',live,false,0).valid);
+assert.equal(reading('alphaess.grid_power',live,false,0).text,'0 W');
+assert.match(reading('alphaess.grid_power',live,false,0).note,/nicht erreichbar/);
+live.devices[1].quality.relay_state.valid=false;
+assert(!reading('acthor.boiler_power',live,true,0).valid);
+assert(reading('acthor.load_state',live,true,0).valid);
+live.devices[0].values.grid_power=-22;live.devices[0].quality.grid_power.valid=false;
+assert.equal(reading('alphaess.grid_power',live,true,0).text,'-22 W');
+assert.match(reading('alphaess.grid_power',live,true,0).note,/Nicht aktuell/);
+assert.equal(reading('acthor.boiler_energy_today',null,true,0).text,'—');
+console.log('MQTT settings readings: zero/unknown/stale, units, per-field freshness, offline retention and derived energy states passed');
+
+const configError=sandbox.module.exports.configError;
+const saveConfig={...config,mqtt:{...mqtt,routes},wifi:[{ssid:'',password:'',open:false},{ssid:'',password:'',open:false}]};
+assert.equal(configError(saveConfig), '');
+assert.match(configError({...saveConfig,mqtt:{...saveConfig.mqtt,status_base:'oxolon/alphaesstest/'}}), /Status-Topicbasis.*Schrägstrich/);
+assert.equal(configError({...saveConfig,mqtt:{...saveConfig.mqtt,status_base:'oxolon/alphaesstest'}}),'');
+assert.match(configError({...saveConfig,mqtt:{...saveConfig.mqtt,routes:routes.map(r=>({...r,topic:''}))}}), /aktivierten Messwert.*Zieltopic/);
+assert.match(configError({...saveConfig,mqtt:{...saveConfig.mqtt,host:''}}), /Broker-Adresse/);
+assert.match(configError({...saveConfig,mqtt:{...saveConfig.mqtt,status_base:'oxolon/#'}}), /Status-Topicbasis.*Platzhalter/);
+console.log('Save validation reports trailing-slash status basis, missing topics and broker without discarding edits');
+
+const {normalizeBase,defaultTopic,updatedTopic}=sandbox.module.exports;
+assert.equal(normalizeBase('oxolon/L/30/alphaess///'),'oxolon/L/30/alphaess');
+assert.equal(defaultTopic('oxolon/L/30/alphaess/','alphaess.grid_power'),'oxolon/L/30/alphaess/grid_power');
+assert.equal(defaultTopic('oxolon/L/28/acthor','acthor.power'),'oxolon/L/28/acthor/power');
+assert.equal(updatedTopic('','', 'oxolon/L/30/alphaess','alphaess.grid_power'),'oxolon/L/30/alphaess/grid_power');
+assert.equal(updatedTopic('oxolon/old/grid_power','oxolon/old','oxolon/new','alphaess.grid_power'),'oxolon/new/grid_power');
+assert.equal(updatedTopic('custom/unit/reading','oxolon/old','oxolon/new','alphaess.grid_power'),'custom/unit/reading');
+assert.equal(updatedTopic('Netzregister_roh','','oxolon/new','alphaess.grid_register_raw'),'Netzregister_roh');
+assert.equal(defaultTopic('','acthor.power'),'');
+assert(validMqtt({...mqtt,acthor_base:'oxolon/L/28/acthor'}));
+assert(!validMqtt({...mqtt,acthor_base:'oxolon/#'}));
+console.log('Separate AlphaESS/AC-THOR defaults, trailing base slash, following defaults and preserved custom full topics passed');
+
+// Connection badges must reflect confirmed live states, including after API loss.
+const connectionCode=script.slice(script.indexOf('function connectionStatus('),script.indexOf('function renderFirmware('));
+const targets={};
+const fakeNode=(tag,text,cls)=>({tag,text,cls,children:[],append(...items){this.children.push(...items);},setAttribute(){}});
+const diagnosticContext={node:fakeNode,$:id=>targets[id]||(targets[id]=fakeNode('div')),empty:e=>{e.children=[];},rows(){},value,
+ state:{online:true,data:{wifi_connected:true,wifi_ssid:'Test',ip:'192.0.2.30',rssi:-40,ap_ssid:'Test-AP',device_id:'test',uptime_seconds:60,revision:1,
+ devices:[{name:'AlphaESS',host:'192.0.2.10',port:502,unit_id:85,configured:true,fresh:true,complete:true,successes:1,failures:0,message:'OK'},
+ {name:'AC-THOR',host:'192.0.2.20',port:80,protocol:'http',configured:true,fresh:true,complete:true,successes:1,failures:0,message:'OK'}],
+ proxy:{enabled:true,listening:true,clients:1,ip:'192.0.2.30',port:502,client_ip:'192.0.2.20',upstream_connections:1},mqtt:{enabled:false,connected:false},acthor_energy:{complete:false}}}};
+vm.createContext(diagnosticContext);vm.runInContext(connectionCode+'\nrenderDiagnostics();',diagnosticContext);
+const flatten=e=>[e,...e.children.flatMap(flatten)];
+assert.equal(flatten(targets.connections).filter(e=>e.cls==='connection-state ok').length,5);
+assert(flatten(targets.connections).some(e=>e.text==='192.0.2.30'));
+assert(flatten(targets.connections).some(e=>e.text==='Deaktiviert'));
+diagnosticContext.state.data.devices[0].complete=false;
+vm.runInContext('renderDiagnostics();',diagnosticContext);
+assert.equal(flatten(targets.connections).filter(e=>e.cls==='connection-state ok').length,4);
+diagnosticContext.state.online=false;vm.runInContext('renderDiagnostics();',diagnosticContext);
+assert.equal(flatten(targets.connections).filter(e=>e.cls==='connection-state ok').length,0);
+console.log('Diagnostic IPs and confirmed connection badges: ready, incomplete, disabled and offline states passed');
