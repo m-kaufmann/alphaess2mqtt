@@ -1,0 +1,49 @@
+AlphaESS2MQTT 0.1.11 Stable / ESP32 classic / 4 MiB / esp32-4mb-v1
+
+Einrichtung enthaelt alle Verbindungseinstellungen, AlphaESS-Upstream, ESP-Proxy,
+AC-Thor-Clientzulassung, PV-Meter-Rolle und Boiler/Puffer-Zuordnung. Messwerte und
+Topics behalten je einen Geraetereiter mit Messwerten, Topicbasis und editierbaren
+vollstaendigen Zieltopics. Gleiche Feldhoehen (44 px), blaue Messwerte/Status.
+
+AlphaESS-Datenweg: ESP-Proxy mit gemeinsamer Upstream-Verbindung, externer Proxy
+(z.B. HASS) oder Standalone-Direktzugriff. Bestehende Adressen und die realen
+Lesewege bleiben erhalten. Die Client-IP ist eine Zulassung fuer eingehende
+AC-Thor-Anfragen, kein AlphaESS-Ziel und keine Adresse des ESP-Servers.
+Diagnose zeigt Client -> Server und trennt offene Verbindungen von alten Zaehlern.
+AC-Thor HTTP benoetigt keine Modbus-Geraete-ID; unbenoetigte Felder werden verborgen,
+der gespeicherte Wert bleibt fuer eine spaetere Modbus-Auswahl erhalten.
+
+Vier optionale Tagesenergie-Ausgaben in kWh:
+boiler_solar_energy_today, boiler_grid_energy_today,
+puffer_solar_energy_today, puffer_grid_energy_today.
+Alle vier werden deaktiviert angehaengt. Bestehende 43 IDs und Topics bleiben
+unveraendert, auch Oxolon-JSON an Index 42. Schema 8 liest v1 bis v7; nur explizites
+Speichern schreibt config_v8. Aeltere Konfigurationsschluessel bleiben erhalten.
+
+Die Quellenanteile sind die vom AC-Thor gemeldete Zuordnung aus lokal integrierten
+Leistungen, keine unabhaengige physische Herkunftsmessung. Einzelne Tagesenergie-
+Topics (auch neue) setzen einen vollstaendig beobachteten aktuellen Tag voraus.
+Unvollstaendige Anteile bleiben im UI sichtbar, ohne skalare MQTT-Ausgabe.
+Das bestehende fuenfteilige JSON behaelt Gesamtenergie aus Netz UND Solar:
+zeitstempel, puffer_leistung, boiler_leistung, puffer_energie_heute,
+boiler_energie_heute. Keine fehlenden Messwerte durch Null ersetzt.
+
+Geprueft: ASan/UBSan, 25 Python-Transport-/Proxy-/Profiltests, tatsaechlicher
+ArduinoJson-Decoder und v5/v6/v7/v8-Routenmigration, JSON-Vertrag, Quelle/Tag/
+Freshness/Freigabe, Speichern in isolierter Vorschau ohne Aenderung der Endpunkte.
+Desktop-/390-px-UI ohne Seitenueberlauf. OTA-App 1162560 Byte, zwei Slots je
+1835008 Byte, NVS unveraendert. Manifest 15 s, OTA-Binaerdownload 120 s, TLS aktiv.
+Keine Aenderung der eigentlichen Proxy-/HTTP-Kommunikation oder Energieintegration.
+
+Veroeffentlichung startet kein Geraeteupdate. Installation ausschliesslich durch
+Benutzer unter System / Firmware. Keine Aenderung an HASS, AC-Thor, FritzGateway,
+WLAN, Zugangsdaten, gespeicherten Topics oder MQTT-Freigaben. Kein Test-Publish.
+firmware.ota.bin = OTA-App, firmware.factory.bin = USB-Erstinstallation.
+Stable manifest: https://m-kaufmann.github.io/alphaess2mqtt/firmware/esp32-4mb-v1/stable/manifest.json
+The legacy testing manifest offers exactly the same stable image.
+Previous version downloads remain available.
+
+Corresponding source: project tag plus corresponding-sources.tar.gz includes
+ESPHome 2026.10.1, generated C++, ESP-IDF 5.5.6, managed components and licenses.
+Build: ghcr.io/esphome/esphome:2026.10.1; esphome compile firmware/esp32.yaml.
+See build.json and dependencies.lock for pinned dependency/compiler versions.
