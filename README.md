@@ -39,7 +39,7 @@ AlphaESS-Entwicklungsstände fort.
 
 ## Messwerte und Energiebilanzen
 
-Version 0.1.10 korrigiert die System-PV-Skalierung für das abgeglichene
+Seit Version 0.1.9 gilt die korrigierte System-PV-Skalierung für das abgeglichene
 SMILE-G3-T10-Profil und verwendet konsistente Hausleistungs-/Tagesenergiebilanzen.
 Die Batterie-Energiezähler behalten ihre bestätigte Skalierung.
 Tagesenergien basieren auf lokal beobachteten Daten; unvollständige Tagesanteile
@@ -47,7 +47,11 @@ sind gekennzeichnet. Die Genauigkeit folgt den zugrunde liegenden Zählern und
 Messzeitpunkten.
 
 [Register, Berechnungen und Grenzen](https://github.com/m-kaufmann/alphaess2mqtt/blob/v0.1.10/docs/alphaess-app-values.md)
-und [Korrekturbericht 0.1.10](https://github.com/m-kaufmann/alphaess2mqtt/blob/v0.1.10/docs/energy-scaling-house-0.1.10.md).
+und [Korrekturbericht 0.1.9](https://github.com/m-kaufmann/alphaess2mqtt/blob/v0.1.10/docs/energy-scaling-house-0.1.9.md).
+
+0.1.10 korrigiert die AC-THOR-Boiler/Puffer-Zuordnung und zeigt Tagesenergien
+mit Gesamt-, Netz- und Solaranteil. Das bestehende Oxolon-JSON enthält weiterhin
+die Gesamtenergien beider Verbraucher. [Änderung und Grenzen](docs/acthor-relay-day-energy-0.1.10.md).
 
 ## Einrichtung und Updates
 

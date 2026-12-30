@@ -188,6 +188,15 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(content)
                 return
+            if path.path in ("/gateway/favicon.svg", "/gateway/apple-touch-icon.png"):
+                icon = PAGE.parent / "icons" / path.path.rsplit("/", 1)[-1]
+                content = icon.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "image/svg+xml" if icon.suffix == ".svg" else "image/png")
+                self.send_header("Content-Length", str(len(content)))
+                self.end_headers()
+                self.wfile.write(content)
+                return
             if state.scenario == "disconnected":
                 return self.send_json(503, {"error": "Simulierter Verbindungsabbruch"})
             if path.path == "/gateway/api/wifi/scan":
