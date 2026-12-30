@@ -150,7 +150,7 @@ void Gateway::mqtt_tick_() {
   const uint32_t alpha_date=stamp[0] ? uint32_t((local.tm_year+1900)*10000+(local.tm_mon+1)*100+local.tm_mday) : 0;
   if(!alpha_date || alpha_day_energy_.day!=alpha_date)
     for(unsigned n=telemetry::PV_TODAY;n<telemetry::COUNT;++n) alpha_valid&=~telemetry::bit(n);
-  auto output=telemetry::messages(m,views_[0].values,alpha_valid,views_[1].values,acthor_valid,day_energy_,stamp,acthor_fields,alpha_day_energy_.day);
+  auto output=telemetry::messages(m,views_[0].values,alpha_valid,views_[1].values,acthor_valid,day_energy_,stamp,acthor_fields,alpha_day_energy_.day,&supply_energy_);
   const auto quality=web::build_json([&](JsonObject r) {
     r["timestamp"]=stamp; r["acthor_valid"]=acthor_valid; r["day"]=day_energy_.day; r["day_complete"]=day_energy_.complete;
     r["boiler_energy_observed"]=day_energy_.boiler; r["puffer_energy_observed"]=day_energy_.puffer;

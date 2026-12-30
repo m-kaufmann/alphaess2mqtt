@@ -17,18 +17,18 @@ class Preview:
     def __init__(self):
         self.lock = threading.RLock()
         self.scenario = "ready"
-        self.config = {"schema": 7, "acthor_http": True, "revision": 1, "name": "AlphaESS2MQTT Vorschau", "poll_seconds": 5,
+        self.config = {"schema": 8, "acthor_http": True, "revision": 1, "name": "AlphaESS2MQTT Vorschau", "poll_seconds": 5,
                        "wifi_configured": True, "wifi": [{"ssid": "Labor-WLAN", "password_set": True, "open": False},
                                                          {"ssid": "", "password_set": False, "open": False}],
-                       "alphaess": {"host": "192.0.2.10", "port": 502, "unit_id": 85, "via_proxy": True},
+                       "alphaess": {"host": "192.0.2.10", "port": 502, "unit_id": 85, "via_proxy": False},
                        "acthor": {"host": "192.0.2.20", "port": 80, "unit_id": 1, "via_proxy": False}}
         self.config["pv_meter_mode"] = 0
-        self.config["proxy"] = dict(enabled=False, port=502, client_ip="")
+        self.config["proxy"] = dict(enabled=True, port=502, client_ip="192.0.2.20")
         self.config["mqtt"] = dict(enabled=False, host="", port=8883, tls=True, username="", password_set=False,
                                    interval=30, boiler_relay=0, alpha_base="", acthor_base="", acthor_topic="", status_base="")
-        self.config["mqtt"]["routes"] = [{"id": key, "enabled": False, "topic": ""} for key in ['alphaess.grid_register_raw', 'alphaess.grid_power', 'alphaess.grid_import_energy', 'alphaess.grid_export_energy', 'alphaess.battery_soc', 'alphaess.battery_status', 'alphaess.battery_power', 'alphaess.battery_charge_energy', 'alphaess.battery_discharge_energy', 'alphaess.inverter_power', 'alphaess.pv1_power', 'alphaess.pv2_power', 'alphaess.pv3_power', 'alphaess.pv_meter_power', 'alphaess.inverter_pv_energy', 'alphaess.inverter_mode', 'alphaess.system_pv_energy', 'alphaess.system_fault', 'alphaess.pv_dc_power', 'alphaess.pv_total_power', 'alphaess.house_power', 'alphaess.pv4_power', 'alphaess.grid_import_power', 'alphaess.grid_export_power', 'alphaess.battery_charge_power', 'alphaess.battery_discharge_power', 'alphaess.pv_energy_today', 'alphaess.grid_import_energy_today', 'alphaess.grid_export_energy_today', 'alphaess.battery_charge_energy_today', 'alphaess.battery_discharge_energy_today', 'alphaess.house_energy_today', 'acthor.status_code', 'acthor.relay_state', 'acthor.load_state', 'acthor.power', 'acthor.solar_share', 'acthor.grid_share', 'acthor.boiler_power', 'acthor.puffer_power', 'acthor.boiler_energy_today', 'acthor.puffer_energy_today', 'acthor.oxolon_json']]
+        self.config["mqtt"]["routes"] = [{"id": key, "enabled": False, "topic": ""} for key in ['alphaess.grid_register_raw', 'alphaess.grid_power', 'alphaess.grid_import_energy', 'alphaess.grid_export_energy', 'alphaess.battery_soc', 'alphaess.battery_status', 'alphaess.battery_power', 'alphaess.battery_charge_energy', 'alphaess.battery_discharge_energy', 'alphaess.inverter_power', 'alphaess.pv1_power', 'alphaess.pv2_power', 'alphaess.pv3_power', 'alphaess.pv_meter_power', 'alphaess.inverter_pv_energy', 'alphaess.inverter_mode', 'alphaess.system_pv_energy', 'alphaess.system_fault', 'alphaess.pv_dc_power', 'alphaess.pv_total_power', 'alphaess.house_power', 'alphaess.pv4_power', 'alphaess.grid_import_power', 'alphaess.grid_export_power', 'alphaess.battery_charge_power', 'alphaess.battery_discharge_power', 'alphaess.pv_energy_today', 'alphaess.grid_import_energy_today', 'alphaess.grid_export_energy_today', 'alphaess.battery_charge_energy_today', 'alphaess.battery_discharge_energy_today', 'alphaess.house_energy_today', 'acthor.status_code', 'acthor.relay_state', 'acthor.load_state', 'acthor.power', 'acthor.solar_share', 'acthor.grid_share', 'acthor.boiler_power', 'acthor.puffer_power', 'acthor.boiler_energy_today', 'acthor.puffer_energy_today', 'acthor.oxolon_json', 'acthor.boiler_solar_energy_today', 'acthor.boiler_grid_energy_today', 'acthor.puffer_solar_energy_today', 'acthor.puffer_grid_energy_today']]
         self.mqtt_password = ""
-        self.current = "0.1.10"
+        self.current = "0.1.11"
         self.latest = ""
         self.install_started = None
         self.restart_until = 0
@@ -80,7 +80,7 @@ class Preview:
                 "features": {"mqtt": True, "internal_proxy": True}, "devices": devices,
                 "proxy": {"enabled": self.config["proxy"]["enabled"], "listening": self.config["proxy"]["enabled"] and self.scenario != "offline",
                           "ip": "192.0.2.30", "port": self.config["proxy"]["port"], "client_ip": self.config["proxy"]["client_ip"],
-                          "clients": 1 if self.config["proxy"]["enabled"] else 0, "forwarded": 42, "blocked": 3, "errors": 0, "timeouts": 0,
+                          "clients": 1 if self.config["proxy"]["enabled"] else 0, "requests": 42, "forwarded": 42, "blocked": 3, "errors": 0, "timeouts": 0,
                           "upstream_connections": 1, "message": "Simulation: bereit; nur FC03" if self.config["proxy"]["enabled"] else "Deaktiviert; direkter oder externer Zugriff"},
                 "mqtt": {"enabled": self.config["mqtt"]["enabled"], "connected": self.config["mqtt"]["enabled"],
                          "message": "Simulation: verbunden" if self.config["mqtt"]["enabled"] else "Deaktiviert", "queued": 0, "dropped": 0},
@@ -110,7 +110,7 @@ class Preview:
         if body.get("revision") != self.config["revision"]:
             return 409, {"error": "Einrichtungsstand geändert; neu laden"}
         try:
-            if body["schema"] != 7 or not 5 <= body["poll_seconds"] <= 300 or not body["name"].strip():
+            if body["schema"] != 8 or not 5 <= body["poll_seconds"] <= 300 or not body["name"].strip():
                 raise ValueError()
             for key in ("alphaess", "acthor"):
                 endpoint = body[key]

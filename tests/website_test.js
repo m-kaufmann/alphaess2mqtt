@@ -53,7 +53,7 @@ assert.equal(httpHelpers.protocolLabel({protocol:'http'}),'HTTP · GET /data.jsn
 assert.equal(httpHelpers.loadLabel(2),'L1 aus · L2 ein · L3 aus');
 assert.equal(httpHelpers.loadLabel(null),'—');
 
-const routes=Array.from({length:43},(_,i)=>({id:'alphaess.'+i,enabled:i===0,topic:i===0?'test/value':''}));
+const routes=Array.from({length:47},(_,i)=>({id:'alphaess.'+i,enabled:i===0,topic:i===0?'test/value':''}));
 assert(validMqtt({...mqtt,routes}));
 assert(!validMqtt({...mqtt,routes:routes.map((r,i)=>i===1?{...r,enabled:true,topic:'test/value'}:r)}));
 assert(!validMqtt({...mqtt,routes:routes.map((r,i)=>i===0?{...r,topic:mqtt.status_base+'/quality'}:r)}));
@@ -120,16 +120,22 @@ console.log('Separate AlphaESS/AC-THOR defaults, trailing base slash, following 
 const connectionCode=script.slice(script.indexOf('function connectionStatus('),script.indexOf('function renderFirmware('));
 const targets={};
 const fakeNode=(tag,text,cls)=>({tag,text,cls,children:[],append(...items){this.children.push(...items);},setAttribute(){}});
-const diagnosticContext={node:fakeNode,$:id=>targets[id]||(targets[id]=fakeNode('div')),empty:e=>{e.children=[];},rows(){},value,
+const diagnosticContext={connectionPaths:sandbox.module.exports.connectionPaths,node:fakeNode,$:id=>targets[id]||(targets[id]=fakeNode('div')),empty:e=>{e.children=[];},rows(){},value,
  state:{online:true,data:{wifi_connected:true,wifi_ssid:'Test',ip:'192.0.2.30',rssi:-40,ap_ssid:'Test-AP',device_id:'test',uptime_seconds:60,revision:1,
- devices:[{name:'AlphaESS',host:'192.0.2.10',port:502,unit_id:85,configured:true,fresh:true,complete:true,successes:1,failures:0,message:'OK'},
- {name:'AC-THOR',host:'192.0.2.20',port:80,protocol:'http',configured:true,fresh:true,complete:true,successes:1,failures:0,message:'OK'}],
+ devices:[{id:'alphaess',name:'AlphaESS',host:'192.0.2.10',port:502,unit_id:85,configured:true,fresh:true,complete:true,successes:1,failures:0,message:'OK'},
+ {id:'acthor',name:'AC-THOR',host:'192.0.2.20',port:80,protocol:'http',configured:true,fresh:true,complete:true,successes:1,failures:0,message:'OK'}],
  proxy:{enabled:true,listening:true,clients:1,ip:'192.0.2.30',port:502,client_ip:'192.0.2.20',upstream_connections:1},mqtt:{enabled:false,connected:false},acthor_energy:{complete:false}}}};
 vm.createContext(diagnosticContext);vm.runInContext(connectionCode+'\nrenderDiagnostics();',diagnosticContext);
 const flatten=e=>[e,...e.children.flatMap(flatten)];
 assert.equal(flatten(targets.connections).filter(e=>e.cls==='connection-state ok').length,5);
 assert(flatten(targets.connections).some(e=>e.text==='192.0.2.30'));
 assert(flatten(targets.connections).some(e=>e.text==='Deaktiviert'));
+diagnosticContext.state.data.proxy.clients=0;diagnosticContext.state.data.proxy.requests=42;
+vm.runInContext('renderDiagnostics();',diagnosticContext);
+assert(!flatten(targets.connections).some(e=>e.text==='Client verbunden'));
+assert(flatten(targets.connections).some(e=>e.text==='Anfragen empfangen · derzeit keine TCP-Verbindung'));
+assert(flatten(targets.connections).some(e=>typeof e.text==='string'&&e.text.includes('192.0.2.20 → 192.0.2.30:502')));
+diagnosticContext.state.data.proxy.clients=1;
 diagnosticContext.state.data.devices[0].complete=false;
 vm.runInContext('renderDiagnostics();',diagnosticContext);
 assert.equal(flatten(targets.connections).filter(e=>e.cls==='connection-state ok').length,4);
@@ -157,3 +163,22 @@ assert.equal(daily(energyLive,true,'boiler','solar').text,'0,1 kWh');
 assert.equal(daily(energyLive,true,'boiler','grid').text,'—');
 assert(!daily(energyLive,false,'boiler').valid);
 assert(html.includes('Boiler · Gesamt') && html.includes('Puffer · Netzanteil') && html.includes('Puffer · Solaranteil'));
+
+const {alphaessMode,connectionPaths,sourceEnergyRoute}=sandbox.module.exports;
+const pathsConfig={alphaess:{host:'192.0.2.10',port:502,unit_id:85,via_proxy:false},acthor:{host:'192.0.2.20',port:80},acthor_http:true,proxy:{enabled:true,port:502,client_ip:'192.0.2.20'}};
+assert.equal(alphaessMode(pathsConfig),'internal');
+assert.equal(connectionPaths(pathsConfig,'192.0.2.30').client,'192.0.2.20 → 192.0.2.30:502');
+assert.match(connectionPaths(pathsConfig,'192.0.2.30').alpha,/192.0.2.30:502 → 192.0.2.10:502/);
+assert.match(connectionPaths(pathsConfig,'192.0.2.30').acthor,/192.0.2.30 → 192.0.2.20:80.*HTTP/);
+assert.equal(alphaessMode({...pathsConfig,proxy:{enabled:false},alphaess:{...pathsConfig.alphaess,via_proxy:true}}),'external');
+assert.equal(alphaessMode({...pathsConfig,proxy:{enabled:false}}),'direct');
+assert.equal(sourceEnergyRoute('power'),null);
+assert.equal(sourceEnergyRoute('boiler_solar_energy_today').load,'boiler');
+assert.equal(sourceEnergyRoute('puffer_grid_energy_today').supply,'grid');
+assert.equal(reading('acthor.boiler_solar_energy_today',energyLive,true,0).text,'0,1 kWh');
+assert(!reading('acthor.boiler_solar_energy_today',energyLive,true,0).valid);
+assert.match(reading('acthor.boiler_solar_energy_today',energyLive,true,0).note,/keine MQTT-Ausgabe/);
+energyLive.acthor_energy.solar.complete=true;
+assert(reading('acthor.boiler_solar_energy_today',energyLive,true,0).valid);
+assert.equal(defaultTopic('test/base','acthor.boiler_grid_energy_today'),'test/base/boiler_grid_energy_today');
+console.log('Explicit proxy/upstream/client directions and four optional source-energy readings passed');

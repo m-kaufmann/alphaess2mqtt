@@ -35,7 +35,7 @@ void Gateway::init_web_() {
   }
   nvs_handle_t handle;
   if (nvs_open("alphaess2mqtt", NVS_READONLY, &handle) == ESP_OK) {
-    for (const char *key:{"config_v7","config_v6","config_v5","config_v4","config_v3","config_v2","config_v1"}) {
+    for (const char *key:{"config_v8","config_v7","config_v6","config_v5","config_v4","config_v3","config_v2","config_v1"}) {
       size_t size=0;
       if (nvs_get_blob(handle,key,nullptr,&size)!=ESP_OK) continue;
       if (!size || size>web::HttpRequestBody::MAX_BYTES) { boot_message_="Gespeicherte Einrichtung ungueltig; vorheriger Stand oder Grundprofil aktiv"; continue; }
@@ -107,7 +107,7 @@ void Gateway::web_tick_() {
 
 std::string Gateway::config_json_(const web::Config &c, bool secrets) {
   return web::build_json([&](JsonObject r) {
-    r["schema"] = 7; r["acthor_http"] = c.acthor_http; r["revision"] = c.revision; r["name"] = c.name;
+    r["schema"] = 8; r["acthor_http"] = c.acthor_http; r["revision"] = c.revision; r["name"] = c.name;
     r["poll_seconds"] = c.poll_seconds; r["pv_meter_mode"]=c.pv_meter_mode; r["wifi_configured"] = c.wifi_configured;
     auto p=r["proxy"].to<JsonObject>(); p["enabled"]=c.proxy.enabled; p["port"]=c.proxy.port; p["client_ip"]=c.proxy.client_ip;
     auto m=r["mqtt"].to<JsonObject>();
@@ -141,7 +141,7 @@ bool Gateway::decode_config_(const std::string &body, const web::Config &old,
   out = old;
   const bool parsed = json::parse_json(body, [&](JsonObject r) {
     if (!keys(r, std::array{"schema", "revision", "name", "poll_seconds", "wifi_configured", "wifi", "alphaess", "acthor", "mqtt", "pv_meter_mode", "proxy", "acthor_http"}) ||
-        !r["schema"].is<unsigned>() || (r["schema"].as<unsigned>() < 1 || r["schema"].as<unsigned>() > 7) ||
+        !r["schema"].is<unsigned>() || (r["schema"].as<unsigned>() < 1 || r["schema"].as<unsigned>() > 8) ||
         !r["revision"].is<uint32_t>() || !r["name"].is<const char *>() ||
         !r["poll_seconds"].is<uint16_t>() || !r["wifi_configured"].is<bool>() ||
         !r["wifi"].is<JsonArray>() || r["wifi"].size() != 2) return false;
@@ -217,7 +217,7 @@ bool Gateway::save_config_(const web::Config &config) {
   if (body.empty() || body.size() > web::HttpRequestBody::MAX_BYTES) return false;
   nvs_handle_t handle;
   if (nvs_open("alphaess2mqtt", NVS_READWRITE, &handle) != ESP_OK) return false;
-  const bool saved = nvs_set_blob(handle, "config_v7", body.data(), body.size()) == ESP_OK && nvs_commit(handle) == ESP_OK;
+  const bool saved = nvs_set_blob(handle, "config_v8", body.data(), body.size()) == ESP_OK && nvs_commit(handle) == ESP_OK;
   nvs_close(handle);
   return saved;
 }

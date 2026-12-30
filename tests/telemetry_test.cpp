@@ -89,7 +89,7 @@ int main() {
   mqtt.acthor_base="oxolon/#"; assert(!web::validate_mqtt(mqtt).empty());
   // Exact HASS example: partial current day still carries all five numeric fields.
   web::Mqtt contract; contract.enabled=true; contract.routes_configured=true;
-  contract.routes[web::ROUTE_COUNT-1]={true,"test/oxolon_json"};
+  contract.routes[web::ACTHOR_JSON_ROUTE]={true,"test/oxolon_json"};
   DayEnergy observed; observed.restore(20261226,.009,0);
   heater[1]=0; heater[3]=0;
   auto json=messages(contract,values,0,heater,true,observed,"2026-12-26 17:26:30");
@@ -124,5 +124,26 @@ int main() {
   assert(total_json.size()==1 && total_json[0].payload.find("\"boiler_energie_heute\":0.033")!=std::string::npos);
   assert(total_json[0].payload.find("solar")==std::string::npos && total_json[0].payload.find("grid")==std::string::npos);
   assert(total_json[0].payload.find("\"boiler_leistung\":6000")!=std::string::npos);
+  // Existing JSON stays at ID/index 42; four opt-in source routes append after it.
+  static_assert(web::ACTHOR_JSON_ROUTE==42 && web::SCHEMA7_ROUTE_COUNT==43 && web::ROUTE_COUNT==47);
+  for(unsigned n=43;n<47;++n) assert(!contract.routes[n].enabled && contract.routes[n].topic.empty());
+  DayEnergy all_sources; all_sources.restore(20261230,1,2);
+  SupplyEnergy source_parts; source_parts.solar.restore(20261230,.25,.5); source_parts.grid.restore(20261230,.75,1.5);
+  for(unsigned n=43;n<47;++n) contract.routes[n]={true,"source/"+std::to_string(n)};
+  auto parts=messages(contract,values,0,heater,true,all_sources,"2026-12-30 12:00:00",63,0,&source_parts);
+  assert(parts.size()==1 && parts[0].topic=="test/oxolon_json"); // Partial source days are not exported.
+  source_parts.solar.complete=source_parts.grid.complete=true;
+  parts=messages(contract,values,0,heater,true,all_sources,"2026-12-30 12:00:00",63,0,&source_parts);
+  assert(parts.size()==5 && parts[1].payload=="0.25" && parts[2].payload=="0.75" && parts[3].payload=="0.5" && parts[4].payload=="1.5");
+  assert(parts[0].payload.find("\"boiler_energie_heute\":1")!=std::string::npos && parts[0].payload.find("\"puffer_energie_heute\":2")!=std::string::npos);
+  source_parts.grid.boiler=0;
+  parts=messages(contract,values,0,heater,true,all_sources,"2026-12-30 12:00:00",63,0,&source_parts);assert(parts[2].payload=="0");
+  parts=messages(contract,values,0,heater,true,all_sources,"2026-12-30 12:00:00",31,0,&source_parts);assert(parts.size()==3); // Grid field stale.
+  assert(messages(contract,values,0,heater,true,all_sources,"2026-12-31 00:00:00",63,0,&source_parts).empty());
+  assert(messages(contract,values,0,heater,false,all_sources,"2026-12-30 12:00:00",63,0,&source_parts).empty());
+  source_parts.grid.known=false;
+  assert(messages(contract,values,0,heater,true,all_sources,"2026-12-30 12:00:00",63,0,&source_parts).size()==3);
+  contract.enabled=false;
+  assert(messages(contract,values,0,heater,true,all_sources,"2026-12-30 12:00:00",63,0,&source_parts).empty());
   std::cout << "AlphaESS decoding, per-field validity, PV role, day boundaries/gaps/restart and Oxolon MQTT messages passed\n";
 }
