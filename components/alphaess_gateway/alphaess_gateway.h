@@ -138,6 +138,7 @@ class Gateway : public PollingComponent, public AsyncWebHandler, public wifi::Wi
   uint32_t mqtt_seen_connection_=0, mqtt_next_start_=0, mqtt_last_publish_=0, mqtt_queued_=0, mqtt_dropped_=0;
   bool mqtt_started_=false;
   telemetry::DayEnergy day_energy_;
+  telemetry::SupplyEnergy supply_energy_;
   telemetry::AlphaDayEnergy alpha_day_energy_;
   uint32_t alpha_energy_signature_=0;
   uint32_t energy_tick_at_=0, energy_saved_at_=0;

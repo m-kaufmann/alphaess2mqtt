@@ -28,7 +28,7 @@ class Preview:
                                    interval=30, boiler_relay=0, alpha_base="", acthor_base="", acthor_topic="", status_base="")
         self.config["mqtt"]["routes"] = [{"id": key, "enabled": False, "topic": ""} for key in ['alphaess.grid_register_raw', 'alphaess.grid_power', 'alphaess.grid_import_energy', 'alphaess.grid_export_energy', 'alphaess.battery_soc', 'alphaess.battery_status', 'alphaess.battery_power', 'alphaess.battery_charge_energy', 'alphaess.battery_discharge_energy', 'alphaess.inverter_power', 'alphaess.pv1_power', 'alphaess.pv2_power', 'alphaess.pv3_power', 'alphaess.pv_meter_power', 'alphaess.inverter_pv_energy', 'alphaess.inverter_mode', 'alphaess.system_pv_energy', 'alphaess.system_fault', 'alphaess.pv_dc_power', 'alphaess.pv_total_power', 'alphaess.house_power', 'alphaess.pv4_power', 'alphaess.grid_import_power', 'alphaess.grid_export_power', 'alphaess.battery_charge_power', 'alphaess.battery_discharge_power', 'alphaess.pv_energy_today', 'alphaess.grid_import_energy_today', 'alphaess.grid_export_energy_today', 'alphaess.battery_charge_energy_today', 'alphaess.battery_discharge_energy_today', 'alphaess.house_energy_today', 'acthor.status_code', 'acthor.relay_state', 'acthor.load_state', 'acthor.power', 'acthor.solar_share', 'acthor.grid_share', 'acthor.boiler_power', 'acthor.puffer_power', 'acthor.boiler_energy_today', 'acthor.puffer_energy_today', 'acthor.oxolon_json']]
         self.mqtt_password = ""
-        self.current = "0.1.9"
+        self.current = "0.1.10"
         self.latest = ""
         self.install_started = None
         self.restart_until = 0
@@ -61,7 +61,7 @@ class Preview:
                 values['house_energy_today']=None
             endpoint = self.config[key]
             devices.append(dict(endpoint, protocol="http" if key=="acthor" and self.config["acthor_http"] else "modbus", id=key, name=name, configured=configured, fresh=fresh,
-                                complete=fresh, quality={k: {"valid": fresh and v is not None, "age_seconds": 2 if fresh and v is not None else 245 if configured and v is not None else None} for k, v in values.items()}, connected=fresh, message="Lesezyklus erfolgreich" if fresh else "Nicht eingerichtet" if not configured else "Zeitbudget überschritten",
+                                complete=fresh, active_load="Boiler" if key=="acthor" else "", quality={k: {"valid": fresh and v is not None, "age_seconds": 2 if fresh and v is not None else 245 if configured and v is not None else None} for k, v in values.items()}, connected=fresh, message="Lesezyklus erfolgreich" if fresh else "Nicht eingerichtet" if not configured else "Zeitbudget überschritten",
                                 attempts=420, successes=418, failures=2, duration_ms=24,
                                 age_seconds=2 if fresh else 245 if configured else None, exception=0,
                                 values=values if configured else {k: None for k in values}))
@@ -84,7 +84,9 @@ class Preview:
                           "upstream_connections": 1, "message": "Simulation: bereit; nur FC03" if self.config["proxy"]["enabled"] else "Deaktiviert; direkter oder externer Zugriff"},
                 "mqtt": {"enabled": self.config["mqtt"]["enabled"], "connected": self.config["mqtt"]["enabled"],
                          "message": "Simulation: verbunden" if self.config["mqtt"]["enabled"] else "Deaktiviert", "queued": 0, "dropped": 0},
-                "acthor_energy": {"day": 20261225, "complete": False, "boiler": .2, "puffer": 1.4, "save_failed": False}}
+                "acthor_energy": {"day": 20261230, "known": True, "complete": False, "boiler": .2, "puffer": 1.4, "save_failed": False,
+                                  "solar": {"day": 20261230, "known": True, "complete": False, "boiler": .1, "puffer": .9},
+                                  "grid": {"day": 20261230, "known": True, "complete": False, "boiler": .1, "puffer": .5}}}
 
     def firmware(self):
         progress = 0

@@ -29,7 +29,7 @@ werden nicht als kompatibel angenommen.
 | Anzeigewert | HTTP-Feld / Behandlung |
 | --- | --- |
 | Leistungsteilstatus | `ps_state`, ganzzahlig; nicht als Fehlercode oder Modbus-Statusregister ausgegeben |
-| Relais | `rel1_out`, 0/1 oder die beobachteten Textformen `0000`/`0001` |
+| Boiler/Puffer-Zuordnung (ab 0.1.10) | `schicht_flag`, numerisch 0/1, entsprechend dem bisherigen HASS-Register 1057. `rel1_out` ist keine solche 0/1-Zuordnung; beobachtet u. a. `0111` im Heizbetrieb. |
 | Ausgänge L1–L3 | `load_state`, Format `1:0 2:1 3:0`; eigene Anzeigemaske mit Bit 0/1/2 für L1/L2/L3 |
 | Gesamtleistung | `power_ac9`, ganze Watt, 0–18000 |
 | Solaranteil | `power_solar_ac9`, ganze Watt, 0–18000 |

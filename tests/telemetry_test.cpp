@@ -104,5 +104,25 @@ int main() {
   assert(messages(contract,values,0,heater,true,observed,"2026-12-26 17:26:30").empty());
   observed.puffer=0; observed.day=20261225;
   assert(messages(contract,values,0,heater,true,observed,"2026-12-26 17:26:30").empty());
+  // Network/PV portions remain independent; existing JSON exports TOTAL energy.
+  SupplyEnergy supply; DayEnergy total;
+  for(unsigned n=0;n<3;++n) {
+    const uint64_t ms=1000+n*10000; const int64_t wall=1800000000+n*10;
+    total.observe(ms,wall,20261230,100+n*10,6000,0,0,true,23000);
+    supply.solar.observe(ms,wall,20261230,100+n*10,2000,0,0,true,23000);
+    supply.grid.observe(ms,wall,20261230,100+n*10,4000,0,0,true,23000);
+  }
+  assert(near(total.boiler,1.0/30) && near(total.boiler,supply.solar.boiler+supply.grid.boiler));
+  assert(total.puffer==0 && supply.grid.puffer==0 && supply.solar.known);
+  auto saved_supply=supply.checkpoint(); SupplyEnergy reboot;
+  assert(reboot.restore(saved_supply) && near(reboot.grid.boiler,supply.grid.boiler) && !reboot.grid.complete);
+  saved_supply.boiler_solar=-1; assert(!reboot.restore(saved_supply));
+  saved_supply=supply.checkpoint(); saved_supply.magic=0; assert(!reboot.restore(saved_supply));
+  DayEnergy unknown; unknown.observe(1000,1800000000,20261230,100,0,0,0,false,23000); assert(!unknown.known);
+  contract.boiler_relay=0; heater[1]=0; heater[3]=6000;
+  auto total_json=messages(contract,values,0,heater,true,total,"2026-12-30 10:34:25");
+  assert(total_json.size()==1 && total_json[0].payload.find("\"boiler_energie_heute\":0.033")!=std::string::npos);
+  assert(total_json[0].payload.find("solar")==std::string::npos && total_json[0].payload.find("grid")==std::string::npos);
+  assert(total_json[0].payload.find("\"boiler_leistung\":6000")!=std::string::npos);
   std::cout << "AlphaESS decoding, per-field validity, PV role, day boundaries/gaps/restart and Oxolon MQTT messages passed\n";
 }
