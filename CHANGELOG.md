@@ -1,6 +1,6 @@
 # Änderungen
 
-## 0.1.11 (unreleased)
+## 0.1.11
 
 - Einrichtung groups all connection, proxy, PV-meter and Boiler/Puffer options;
   device tabs retain only measurements, topic bases and complete target topics.

@@ -58,4 +58,14 @@ migration tests passed. The isolated browser Save/restart preserved upstream,
 proxy, AC-THOR endpoint, stored HTTP-irrelevant unit and a custom JSON topic;
 new routes remained off. All visible input/select fields measured 44 px.
 390-pixel mobile view had no horizontal page overflow. No live settings changed.
-Candidate version: 0.1.11. Stable remains 0.1.10 until separately published.
+Version 0.1.11 is prepared for Stable publication; installation remains a separate user action.
+
+## Build verification
+
+ESPHome 2026.10.1 / ESP-IDF 5.5.6: OTA app 1162560 bytes, static DRAM 52284
+bytes. Two 1835008-byte OTA slots and NVS layout retained. Generated clients:
+manifest 15000 ms, binary download 120000 ms, TLS verified, manual checks only.
+Post-build actual ArduinoJson tests passed. No changes to internal_proxy.cpp,
+modbus_proxy.h, acthor_http.h, acthor_json.h, day_energy.h or the device read
+worker compared with Stable 0.1.10. Complete live configuration remained equal
+in the final read-only comparison: installed 0.1.10, revision 11, MQTT connected.
