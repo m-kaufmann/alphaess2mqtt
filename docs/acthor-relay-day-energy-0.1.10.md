@@ -55,3 +55,14 @@ observed partial-day totals. Previous missed heating cannot be reconstructed.
 - Website helpers cover known zero, unknown portions, partial days and offline.
 
 Build, visual and publication checks are recorded below after completion.
+
+## Build and UI review
+
+ESPHome 2026.10.1 / ESP-IDF 5.5.6: OTA app 1157488 bytes, static DRAM 52060
+bytes. Two 1835008-byte OTA slots and NVS layout retained. Generated clients:
+manifest 15000 ms, binary download 120000 ms, TLS verified, manual checks only.
+Local full host suite passed; post-build actual ArduinoJson tests passed.
+Website reviewed with simulated data at desktop and 390-pixel mobile width;
+no horizontal page overflow, matching total/source pairs and explicit partial-day
+labels. The preview now serves the existing icons as the firmware already does.
+No device update and no configuration POST or MQTT test publication performed.
