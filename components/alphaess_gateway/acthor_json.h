@@ -32,11 +32,9 @@ inline Values decode_http(const std::string &body) {
     if (value.is<unsigned>() && value.as<unsigned>()<=maximum) { out.values[field]=value.as<unsigned>(); out.valid|=1U<<field; }
   };
   number(0,"ps_state",65535);
-  number(1,"rel1_out",1);
-  if (!(out.valid&2) && doc["rel1_out"].is<const char *>()) {
-    const std::string relay=doc["rel1_out"].as<const char *>();
-    if (relay=="0000" || relay=="0001") { out.values[1]=relay=="0001" ? 1 : 0; out.valid|=2; }
-  }
+  // HASS register 1057 is the stratification flag, NOT the four-character
+  // relay/output display rel1_out. Keep the existing route ID and 0/1 mapping.
+  number(1,"schicht_flag",1);
   if (doc["load_state"].is<const char *>()) {
     const std::string load=doc["load_state"].as<const char *>();
     if (load.size()==11 && load[0]=='1' && load[1]==':' && load[3]==' ' && load[4]=='2' && load[5]==':' &&

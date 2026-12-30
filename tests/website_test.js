@@ -147,3 +147,13 @@ assert.match(reading('alphaess.grid_import_energy_today',live,true,0).note,/seit
 assert.equal(reading('alphaess.grid_import_energy_today',live,false,0).valid,false);
 assert(!/#17613b|#ddf2e5|#3fa66b/i.test(html));
 console.log('AlphaESS day energy units/completeness/offline state and removal of green app styles passed');
+
+const daily=sandbox.module.exports.acthorDailyReading;
+const energyLive={devices:[{id:'acthor',values:{power:6000},quality:{power:{valid:true},relay_state:{valid:true},solar_share:{valid:true},grid_share:{valid:true}}}],acthor_energy:{day:20261230,known:true,complete:false,boiler:.2,puffer:1.4,solar:{day:20261230,known:true,complete:false,boiler:.1,puffer:.9},grid:{day:20261230,known:false,complete:false,boiler:0,puffer:0}}};
+assert.equal(daily(energyLive,true,'boiler').text,'0,2 kWh');
+assert(daily(energyLive,true,'boiler').valid);
+assert.match(daily(energyLive,true,'boiler').note,/unvollständiger Tagesanteil/);
+assert.equal(daily(energyLive,true,'boiler','solar').text,'0,1 kWh');
+assert.equal(daily(energyLive,true,'boiler','grid').text,'—');
+assert(!daily(energyLive,false,'boiler').valid);
+assert(html.includes('Boiler · Gesamt') && html.includes('Puffer · Netzanteil') && html.includes('Puffer · Solaranteil'));

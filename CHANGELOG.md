@@ -1,5 +1,17 @@
 # Änderungen
 
+## 0.1.10
+
+- AC-THOR HTTP: Boiler/Puffer uses `schicht_flag` as in the existing HASS
+  calculation (register 1057), rather than interpreting `rel1_out` as a boolean.
+  Heating responses such as `0111` no longer suppress JSON and daily integration.
+- Overview shows Boiler/Puffer total daily energy plus separately observed
+  solar/grid portions. New portions have their own checkpoint and remain marked
+  incomplete after upgrade, restart or gaps; no fabricated historical allocation.
+- Existing five-field Oxolon JSON still contains total Boiler/Puffer power and
+  energy from all sources. Configuration schema, 43 route IDs, custom full topics,
+  MQTT flags, proxy path and OTA transport remain unchanged. No new MQTT routes.
+
 ## 0.1.9 — PV-Skala und konsistente Hausbilanz
 
 System-PV für das abgeglichene G3-T10-Profil auf 0,01 kWh/bit korrigiert.

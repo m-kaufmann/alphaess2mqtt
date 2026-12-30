@@ -254,6 +254,13 @@ std::string Gateway::status_json_() {
     mqtt["message"]=!config_.mqtt.enabled?"Deaktiviert":mqtt_connected_.load()?"Verbunden; nur Ausgabe":"Warte auf Broker/WLAN/Uhrzeit";
     auto energy=r["acthor_energy"].to<JsonObject>(); energy["day"]=day_energy_.day; energy["complete"]=day_energy_.complete;
     energy["boiler"]=day_energy_.boiler; energy["puffer"]=day_energy_.puffer; energy["save_failed"]=energy_save_failed_;
+    energy["known"]=day_energy_.known;
+    for(unsigned n=0;n<2;++n) {
+      const auto &part=n==0 ? supply_energy_.solar : supply_energy_.grid;
+      auto e=energy[n==0 ? "solar" : "grid"].to<JsonObject>();
+      e["day"]=part.day; e["known"]=part.known; e["complete"]=part.complete;
+      e["boiler"]=part.boiler; e["puffer"]=part.puffer;
+    }
     auto alpha_energy=r["alphaess_energy"].to<JsonObject>();
     alpha_energy["day"]=alpha_day_energy_.day; alpha_energy["known"]=alpha_day_energy_.known;
     alpha_energy["complete_mask"]=alpha_day_energy_.complete; alpha_energy["save_failed"]=energy_save_failed_;
@@ -267,6 +274,11 @@ std::string Gateway::status_json_() {
       d["host"] = e.host; d["port"] = e.port; d["unit_id"] = e.unit;
       d["protocol"] = i==1 && config_.acthor_http ? "http" : "modbus";
       d["http_status"] = v.http_status;
+      if(i==1) {
+        const bool assigned=field_fresh_(v,1,now) && (v.values[1]==0 || v.values[1]==1);
+        d["routing_source"]=config_.acthor_http ? "schicht_flag" : "Modbus 1057";
+        d["active_load"]=assigned ? (v.values[1]==config_.mqtt.boiler_relay ? "Boiler" : "Puffer") : "Unbekannt";
+      }
       d["via_proxy"] = e.via_proxy; d["configured"] = e.host != "0.0.0.0";
       d["connected"] = v.connected; d["message"] = v.message;
       d["attempts"] = v.attempts; d["successes"] = v.successes; d["failures"] = v.failures;

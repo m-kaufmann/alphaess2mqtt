@@ -29,6 +29,8 @@ void Gateway::energy_tick_() {
       telemetry::EnergyDisk saved; size_t size=sizeof(saved);
       if (nvs_get_blob(handle,"energy_v1",&saved,&size)==ESP_OK && size==sizeof(saved) && saved.magic==0x41453231)
         day_energy_.restore(saved.day,saved.boiler,saved.puffer);
+      telemetry::SupplyEnergyDisk portions; size=sizeof(portions);
+      if(nvs_get_blob(handle,"supply_v1",&portions,&size)==ESP_OK && size==sizeof(portions)) supply_energy_.restore(portions);
       telemetry::AlphaEnergyDisk alpha_saved; size=sizeof(alpha_saved);
       for(const char *key:{"alpha_day_v2","alpha_day_v1"}) {
         size=sizeof(alpha_saved);
@@ -48,6 +50,14 @@ void Gateway::energy_tick_() {
   day_energy_.observe(uint64_t(esp_timer_get_time()/1000),wall,date,
       time_valid?local.tm_hour*3600+local.tm_min*60+local.tm_sec:0,
       v.values[3],int(v.values[1]),config_.mqtt.boiler_relay,valid,uint32_t(config_.poll_seconds)*2000U+3000U);
+  for(unsigned n=0;n<2;++n) {
+    auto &part=n==0 ? supply_energy_.solar : supply_energy_.grid;
+    const unsigned field=n==0 ? 4 : 5;
+    part.observe(uint64_t(esp_timer_get_time()/1000),wall,date,
+        time_valid?local.tm_hour*3600+local.tm_min*60+local.tm_sec:0,
+        v.values[field],int(v.values[1]),config_.mqtt.boiler_relay,
+        valid && field_fresh_(v,field,now),uint32_t(config_.poll_seconds)*2000U+3000U);
+  }
   auto &alpha=views_[0];
   std::array<double,5> input{}; uint32_t fresh=0;
   for(unsigned n=0;n<5;++n) {
@@ -76,6 +86,10 @@ void Gateway::energy_tick_() {
     bool ok=false;
     if (nvs_open("alphaess2mqtt",NVS_READWRITE,&handle)==ESP_OK) {
       ok=nvs_set_blob(handle,"energy_v1",&saved,sizeof(saved))==ESP_OK;
+      if(supply_energy_.solar.day) {
+        const auto portions=supply_energy_.checkpoint();
+        ok=nvs_set_blob(handle,"supply_v1",&portions,sizeof(portions))==ESP_OK && ok;
+      }
       if(alpha_day_energy_.day && alpha_day_energy_.known) {
         const auto alpha_saved=alpha_day_energy_.checkpoint(alpha_energy_signature_);
         ok=nvs_set_blob(handle,"alpha_day_v2",&alpha_saved,sizeof(alpha_saved))==ESP_OK && ok;
