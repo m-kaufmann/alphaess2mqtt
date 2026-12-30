@@ -109,7 +109,7 @@ int main() {
   assert(output.size()==1 && output[0].payload=="0");
   assert(messages(mqtt,values,bit(HOUSE_TODAY),ac,false,heater,"2026-12-28 00:00:00",0,20261227).empty());
   assert(messages(mqtt,values,0,ac,false,heater,"2026-12-27 12:00:00").empty());
-  assert(web::route_count(6)==32 && web::route_count(7)==43);
+  assert(web::route_count(6)==32 && web::route_count(7)==43 && web::route_count(8)==47);
   for(unsigned n=0;n<32;++n) {
     const unsigned mapped=web::route_index(n,6);
     if(n<21) assert(mapped==n); else assert(web::route_id(mapped).rfind("acthor.",0)==0);

@@ -8,15 +8,17 @@ namespace esphome::alphaess_gateway::web {
 struct Network { std::string ssid, password; };
 struct Endpoint { std::string host = "0.0.0.0"; uint16_t port = 502; uint8_t unit = 1; bool via_proxy = false; };
 struct Proxy { bool enabled=false; uint16_t port=502; std::string client_ip; };
-constexpr unsigned ROUTE_COUNT=telemetry::COUNT+11;
+constexpr unsigned SCHEMA7_ROUTE_COUNT=telemetry::COUNT+11;
+constexpr unsigned ACTHOR_JSON_ROUTE=telemetry::COUNT+10;
+constexpr unsigned ROUTE_COUNT=SCHEMA7_ROUTE_COUNT+4;
 struct Route { bool enabled=false; std::string topic; };
 inline std::string route_id(unsigned n) {
   if(n<telemetry::COUNT) return std::string("alphaess.")+telemetry::NAMES[n];
-  constexpr const char *names[]={"status_code","relay_state","load_state","power","solar_share","grid_share","boiler_power","puffer_power","boiler_energy_today","puffer_energy_today","oxolon_json"};
+  constexpr const char *names[]={"status_code","relay_state","load_state","power","solar_share","grid_share","boiler_power","puffer_power","boiler_energy_today","puffer_energy_today","oxolon_json","boiler_solar_energy_today","boiler_grid_energy_today","puffer_solar_energy_today","puffer_grid_energy_today"};
   return std::string("acthor.")+names[n-telemetry::COUNT];
 }
 constexpr unsigned LEGACY_ROUTE_COUNT=telemetry::LEGACY_ALPHA_COUNT+11;
-inline unsigned route_count(unsigned schema) { return schema>=7 ? ROUTE_COUNT : LEGACY_ROUTE_COUNT; }
+inline unsigned route_count(unsigned schema) { return schema>=8 ? ROUTE_COUNT : schema>=7 ? SCHEMA7_ROUTE_COUNT : LEGACY_ROUTE_COUNT; }
 inline unsigned route_index(unsigned position,unsigned schema) {
   return schema>=7 || position<telemetry::LEGACY_ALPHA_COUNT ? position : telemetry::COUNT+position-telemetry::LEGACY_ALPHA_COUNT;
 }
@@ -90,7 +92,7 @@ inline std::string normalize_base(std::string value) {
 inline Route effective_route(const Mqtt &m,unsigned n) {
   if(m.routes_configured) return m.routes[n];
   if(n<telemetry::LEGACY_ALPHA_COUNT && !m.alpha_base.empty()) return {true,m.alpha_base+"/"+telemetry::NAMES[n]};
-  if(n==ROUTE_COUNT-1 && !m.acthor_topic.empty()) return {true,m.acthor_topic};
+  if(n==ACTHOR_JSON_ROUTE && !m.acthor_topic.empty()) return {true,m.acthor_topic};
   return {};
 }
 inline bool mqtt_password_update(const Mqtt &old, Mqtt &next, const std::string &password, bool clear) {

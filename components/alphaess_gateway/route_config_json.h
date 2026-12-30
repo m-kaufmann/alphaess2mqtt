@@ -3,7 +3,7 @@
 #include <ArduinoJson.h>
 
 namespace esphome::alphaess_gateway::web {
-// Old v5/v6 route positions are mapped by their unchanged IDs; new routes stay off.
+// v5/v6 positions map to unchanged IDs; v7 keeps all 43 positions. New v8 routes stay off.
 inline bool read_routes(JsonVariantConst value,unsigned schema,Mqtt &target) {
   const unsigned count=route_count(schema);
   if(!value.is<JsonArrayConst>() || value.size()!=count) return false;

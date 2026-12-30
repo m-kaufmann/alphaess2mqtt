@@ -1,5 +1,17 @@
 # Änderungen
 
+## 0.1.11 (unreleased)
+
+- Einrichtung groups all connection, proxy, PV-meter and Boiler/Puffer options;
+  device tabs retain only measurements, topic bases and complete target topics.
+- Unified AlphaESS path selector clarifies shared ESP upstream, external/HASS
+  proxy and standalone direct reads; addresses and execution paths stay intact.
+- AC-THOR HTTP hides irrelevant Modbus settings without clearing stored values.
+  Diagnostics distinguish proxy server and allowed client, with request direction.
+- Four optional Boiler/Puffer solar/grid daily kWh outputs append disabled;
+  schema 8 preserves v1–v7 settings and every existing route/topic/flag. Existing
+  total-energy Oxolon JSON is unchanged; partial scalar days remain unpublished.
+
 ## 0.1.10
 
 - AC-THOR HTTP: Boiler/Puffer uses `schicht_flag` as in the existing HASS
