@@ -1,15 +1,15 @@
 {
   "name": "AlphaESS2MQTT",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "channel": "stable",
   "builds": [
     {
       "chipFamily": "ESP32",
       "ota": {
-        "path": "https://m-kaufmann.github.io/alphaess2mqtt/firmware/esp32-4mb-v1/0.1.9/firmware.ota.bin",
-        "md5": "a876fc0c8db944b779cfdbe459094607",
-        "summary": "G3-System-PV-Skalierung und konsistente Hausbilanz korrigiert; Batterieentladung war bereits korrekt. Vorhandene Tagesstände werden migriert. Einstellungen, Topics und MQTT-Freigaben bleiben unverändert.",
-        "release_url": "https://github.com/m-kaufmann/alphaess2mqtt/releases/tag/v0.1.9"
+        "path": "https://m-kaufmann.github.io/alphaess2mqtt/firmware/esp32-4mb-v1/0.1.10/firmware.ota.bin",
+        "md5": "c3f9c9a661cb29d4c1c190ca8e3b76af",
+        "summary": "AC-THOR-Zuordnung im Heizbetrieb korrigiert; Übersicht mit Gesamt-, Netz- und Solar-Tagesenergie. Oxolon-JSON behält Gesamtenergie. Einstellungen, Topics und MQTT-Freigaben unverändert.",
+        "release_url": "https://github.com/m-kaufmann/alphaess2mqtt/releases/tag/v0.1.10"
       }
     }
   ]

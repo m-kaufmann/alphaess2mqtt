@@ -1,0 +1,39 @@
+AlphaESS2MQTT 0.1.10 Stable / ESP32 classic / 4 MiB / esp32-4mb-v1
+
+AC-THOR HTTP: Boiler/Puffer wird wie bisher in HASS ueber den Schichtungszustand
+schicht_flag (Register 1057) zugeordnet. rel1_out ist keine 0/1-Zuordnung.
+Beobachtete Heizantworten mit 0111 werden nicht mehr dadurch teilweise ungueltig;
+Gesamtleistung, Oxolon-JSON und Tagesintegration funktionieren mit gueltigem Flag.
+
+Uebersicht: Tagesenergie je Boiler/Puffer als Gesamtwert sowie getrennte Netz-
+und Solaranteile aus power_grid_ac9 und power_solar_ac9. Die Quellenzuordnung
+stammt vom AC-THOR; keine unabhaengige physische Herkunftsmessung. Alle Werte
+werden lokal integriert. Neue Anteile beginnen mit ihrer Erfassung; alte Werte
+und Datenluecken werden nicht aufgefuellt. Neustart und Luecken bleiben als
+unvollstaendiger Tagesanteil gekennzeichnet. Zusaetzlicher supply_v1-Checkpoint;
+vorhandene Gesamtenergie energy_v1 und Konfiguration config_v7 bleiben erhalten.
+
+Bestehendes Oxolon-JSON unveraendert mit genau fuenf Feldern:
+zeitstempel, puffer_leistung, boiler_leistung, puffer_energie_heute,
+boiler_energie_heute. Energie bleibt GESAMT aus Netz UND Solar, in kWh.
+Keine neuen MQTT-Routen. Alle bestehenden Einstellungen, Topics, individuellen
+Zieltopics und MQTT-Freigaben bleiben unveraendert. Keine Geraetesteuerung.
+Fehlende bisherige Heizenergie kann nicht nachtraeglich rekonstruiert werden.
+
+Geprueft: ASan/UBSan, 25 Python-Transport-/Proxy-/Profiltests, echter ArduinoJson-
+Decoder und Routenmigration, JSON-Gesamtvertrag bei gemischten Quellen,
+Desktop-/Mobil-Uebersicht. OTA-App 1157488 Bytes; zwei Slots je 1835008 Bytes,
+NVS unveraendert. Manifest 15 s, OTA-Binaerdownload 120 s, TLS/Pruefsummen aktiv.
+
+Diese Veroeffentlichung startet kein Geraeteupdate. Installation durch Benutzer:
+System / Firmware, Nach Updates suchen, Version 0.1.10 bestaetigen.
+Keine Aenderung an HASS, AC-THOR oder FritzGateway; keine Testpublikationen.
+firmware.ota.bin = OTA-App, firmware.factory.bin = USB-Erstinstallation.
+Stable manifest: https://m-kaufmann.github.io/alphaess2mqtt/firmware/esp32-4mb-v1/stable/manifest.json
+Legacy testing manifest offers exactly the same stable image.
+Earlier version downloads remain available.
+
+Corresponding source: project tag plus corresponding-sources.tar.gz includes
+ESPHome 2026.10.1, generated C++, ESP-IDF 5.5.6, managed components and licenses.
+Build: ghcr.io/esphome/esphome:2026.10.1; esphome compile firmware/esp32.yaml.
+See build.json and dependencies.lock for pinned dependency/compiler versions.
